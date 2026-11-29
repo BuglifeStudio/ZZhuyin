@@ -19,7 +19,17 @@ constexpr UINT  kMenuOutputScript     = 502;
 constexpr UINT  kMenuOutputTrad       = 503;
 constexpr UINT  kMenuOutputSimplified = 504;
 
-void HandleMenuCommand(UINT cmd, const LangBarCallbacks& cb) {
+bool IsSimplified(const LangBarCallbacks& cb) {
+    if (cb.is_simplified) {
+        return cb.is_simplified();
+    }
+    if (cb.get_config) {
+        return cb.get_config().engine.output_simplified;
+    }
+    return false;
+}
+
+bool HandleMenuCommand(UINT cmd, const LangBarCallbacks& cb) {
     if (cmd == kMenuOpenSettings) {
         if (cb.open_settings) {
             cb.open_settings();
@@ -29,14 +39,16 @@ void HandleMenuCommand(UINT cmd, const LangBarCallbacks& cb) {
             PersistedConfig cfg = cb.get_config ? cb.get_config() : PersistedConfig{};
             cfg.engine.output_simplified = (cmd == kMenuOutputSimplified);
             cb.update_config(cfg);
+            return true;
         }
     }
+    return false;
 }
 
-void ShowRightClickPopup(
+bool ShowRightClickPopup(
     POINT pt, const RECT* prcArea, const LangBarCallbacks& cb) {
     HMENU menu = CreatePopupMenu();
-    if (!menu) return;
+    if (!menu) return false;
 
     const PersistedConfig cfg = cb.get_config ? cb.get_config() : PersistedConfig{};
     const bool is_simplified = cfg.engine.output_simplified;
@@ -71,6 +83,7 @@ void ShowRightClickPopup(
         AppendMenuW(menu, MF_STRING, kMenuOpenSettings, L"設定值");
     }
 
+    bool updated = false;
     // A temporary hidden window is required so TrackPopupMenuEx dismisses cleanly on click-away
     HWND helper = CreateWindowExW(
         WS_EX_TOOLWINDOW, L"STATIC", L"", WS_POPUP,
@@ -98,9 +111,10 @@ void ShowRightClickPopup(
         PostMessageW(helper, WM_NULL, 0, 0);
         DestroyWindow(helper);
 
-        HandleMenuCommand(cmd, cb);
+        updated = HandleMenuCommand(cmd, cb);
     }
     DestroyMenu(menu);
+    return updated;
 }
 
 } // namespace
@@ -170,9 +184,15 @@ STDMETHODIMP LangBarButton::GetTooltipString(BSTR* pbstrToolTip) {
     if (!pbstrToolTip) return E_INVALIDARG;
     const bool native = cb_.is_native ? cb_.is_native() : true;
     const bool full   = cb_.is_full_shape ? cb_.is_full_shape() : false;
-    const wchar_t* tip = native
-        ? (full ? L"Z注音（中文 / 全形）" : L"Z注音（中文 / 半形）")
-        : (full ? L"Z注音（英文 / 全形）" : L"Z注音（英文 / 半形）");
+    const bool simp   = IsSimplified(cb_);
+    const wchar_t* tip = nullptr;
+    if (!native) {
+        tip = full ? L"Z注音（英文 / 全形）" : L"Z注音（英文 / 半形）";
+    } else if (simp) {
+        tip = full ? L"Z注音（簡體中文 / 全形）" : L"Z注音（簡體中文 / 半形）";
+    } else {
+        tip = full ? L"Z注音（繁體中文 / 全形）" : L"Z注音（繁體中文 / 半形）";
+    }
     *pbstrToolTip = SysAllocString(tip);
     return *pbstrToolTip ? S_OK : E_OUTOFMEMORY;
 }
@@ -182,7 +202,9 @@ STDMETHODIMP LangBarButton::OnClick(TfLBIClick click, POINT pt, const RECT* prcA
         cb_.toggle_native();
         NotifyUpdate();
     } else if (click == TF_LBI_CLK_RIGHT) {
-        ShowRightClickPopup(pt, prcArea, cb_);
+        if (ShowRightClickPopup(pt, prcArea, cb_)) {
+            NotifyUpdate();
+        }
     }
     return S_OK;
 }
@@ -224,11 +246,13 @@ STDMETHODIMP LangBarButton::InitMenu(ITfMenu* pMenu) {
 }
 
 STDMETHODIMP LangBarButton::OnMenuSelect(UINT wID) {
-    HandleMenuCommand(wID, cb_);
+    if (HandleMenuCommand(wID, cb_)) {
+        NotifyUpdate();
+    }
     return S_OK;
 }
 
-HICON LangBarButton::RenderModeIcon(bool is_native, bool is_full_shape) {
+HICON LangBarButton::RenderModeIcon(bool is_native, bool is_full_shape, bool is_simplified) {
     constexpr int kSize = 32;
 
     BITMAPV5HEADER bi{};
@@ -256,11 +280,21 @@ HICON LangBarButton::RenderModeIcon(bool is_native, bool is_full_shape) {
         return nullptr;
     }
 
-    // Classic Win7 framed keycap tile silhouette with modern Teal/Ivory (Chinese) & Slate (English) palette
+    // Classic Win7 framed keycap tile silhouette:
+    // - Traditional Chinese: Teal / Ice-Ivory with "ㄅ"
+    // - Simplified Chinese:  Warm Terracotta / Cream with "简"
+    // - English:             Cool Slate with "英"
     auto* pixels = static_cast<uint32_t*>(bits);
-    const uint32_t outer_border = is_native ? 0xFF134E4Au : 0xFF334155u; // Deep Teal / Dark Slate
-    const uint32_t inner_rim    = is_native ? 0xFF99F6E4u : 0xFFCBD5E1u; // Soft Mint / Cool Rim
-    const uint32_t inner_bg     = is_native ? 0xFFF0FDFAu : 0xFFF1F5F9u; // Crisp Ice-Ivory / Light Slate
+    const bool simplified_native = is_native && is_simplified;
+    const uint32_t outer_border = !is_native
+        ? 0xFF334155u // Dark Slate
+        : (simplified_native ? 0xFF7C2D12u : 0xFF134E4Au); // Deep Terracotta / Deep Teal
+    const uint32_t inner_rim = !is_native
+        ? 0xFFCBD5E1u // Cool Rim
+        : (simplified_native ? 0xFFFED7AAu : 0xFF99F6E4u); // Warm Apricot / Soft Mint
+    const uint32_t inner_bg = !is_native
+        ? 0xFFF1F5F9u // Light Slate
+        : (simplified_native ? 0xFFFFF7EDu : 0xFFF0FDFAu); // Warm Cream / Crisp Ice-Ivory
 
     for (int y = 0; y < kSize; ++y) {
         for (int x = 0; x < kSize; ++x) {
@@ -287,7 +321,7 @@ HICON LangBarButton::RenderModeIcon(bool is_native, bool is_full_shape) {
 
     SetBkMode(mem_dc, TRANSPARENT);
 
-    const wchar_t* glyph = is_native ? L"ㄅ" : L"英";
+    const wchar_t* glyph = !is_native ? L"英" : (simplified_native ? L"简" : L"ㄅ");
     RECT rc{0, -1, kSize, kSize - 1};
 
     // Subtle bright halo behind the glyph (matching the classic Win7 ㄅ icon aesthetic)
@@ -298,15 +332,20 @@ HICON LangBarButton::RenderModeIcon(bool is_native, bool is_full_shape) {
         DrawTextW(mem_dc, glyph, 1, &hrc, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
     }
 
-    // Main bold glyph: Vibrant Deep Teal for ㄅ, Charcoal Slate for 英
-    SetTextColor(mem_dc, is_native ? RGB(15, 118, 110) : RGB(51, 65, 85));
+    // Main bold glyph: Vibrant Deep Teal (繁), Burnt Orange (简), Charcoal Slate (英)
+    const COLORREF glyph_color = !is_native
+        ? RGB(51, 65, 85)
+        : (simplified_native ? RGB(194, 65, 12) : RGB(15, 118, 110));
+    SetTextColor(mem_dc, glyph_color);
     DrawTextW(mem_dc, glyph, 1, &rc, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
 
-    // Small warm amber dot at bottom-right inside the tile when Full-Shape is active
+    // Small contrasting dot at bottom-right inside the tile when Full-Shape is active
+    // (cool teal dot on warm Simplified tile; warm amber dot on Teal/Slate tiles)
     if (is_full_shape) {
+        const uint32_t dot_color = simplified_native ? 0xFF0D9488u : 0xFFF59E0Bu;
         for (int y = kSize - 7; y < kSize - 3; ++y) {
             for (int x = kSize - 7; x < kSize - 3; ++x) {
-                pixels[y * kSize + x] = 0xFFF59E0Bu;
+                pixels[y * kSize + x] = dot_color;
             }
         }
     }
@@ -336,14 +375,17 @@ STDMETHODIMP LangBarButton::GetIcon(HICON* phIcon) {
     if (!phIcon) return E_INVALIDARG;
     const bool native = cb_.is_native ? cb_.is_native() : true;
     const bool full   = cb_.is_full_shape ? cb_.is_full_shape() : false;
-    *phIcon = RenderModeIcon(native, full);
+    const bool simp   = IsSimplified(cb_);
+    *phIcon = RenderModeIcon(native, full, simp);
     return *phIcon ? S_OK : E_FAIL;
 }
 
 STDMETHODIMP LangBarButton::GetText(BSTR* pbstrText) {
     if (!pbstrText) return E_INVALIDARG;
     const bool native = cb_.is_native ? cb_.is_native() : true;
-    *pbstrText = SysAllocString(native ? L"ㄅ" : L"英");
+    const bool simp   = IsSimplified(cb_);
+    const wchar_t* text = !native ? L"英" : (simp ? L"简" : L"ㄅ");
+    *pbstrText = SysAllocString(text);
     return *pbstrText ? S_OK : E_OUTOFMEMORY;
 }
 

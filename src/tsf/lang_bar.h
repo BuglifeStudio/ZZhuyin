@@ -12,6 +12,7 @@ namespace zzhuyin::tsf {
 struct LangBarCallbacks {
     std::function<bool()> is_native;
     std::function<bool()> is_full_shape;
+    std::function<bool()> is_simplified;
     std::function<PersistedConfig()> get_config;
     std::function<void()> toggle_native;
     std::function<void()> toggle_full_shape;
@@ -50,7 +51,7 @@ public:
 
     void NotifyUpdate();
 
-    static HICON RenderModeIcon(bool is_native, bool is_full_shape);
+    static HICON RenderModeIcon(bool is_native, bool is_full_shape, bool is_simplified = false);
 
 private:
     std::atomic<long> ref_count_{1};

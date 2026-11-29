@@ -266,6 +266,30 @@ TEST(T7_3_CapsLockInversion) {
     EXPECT_EQ(engine.State(), zzhuyin::EngineState::Composing);
 }
 
+TEST(T7_4_IgnoreCapsLock) {
+    zzhuyin::EngineConfig cfg{};
+    cfg.ignore_capslock = true;
+    zzhuyin::ZhuyinEngine engine(TestDict(), cfg);
+
+    // CapsLock ON, unshifted 'a' (ToUnicode gives 'A') -> ignored, enters Bopomofo ㄇ
+    auto o_bopomofo = engine.ProcessKey(MakeCharKey('A', 'A', zzhuyin::mod::kCapsLock));
+    EXPECT_TRUE(o_bopomofo.handled);
+    EXPECT_EQ(o_bopomofo.composition, u"ㄇ");
+    EXPECT_EQ(engine.State(), zzhuyin::EngineState::Composing);
+
+    // CapsLock ON + Shift + 'a' (ToUnicode gives 'a') -> clears composing and commits uppercase 'A'
+    auto o_shift = engine.ProcessKey(
+        MakeCharKey('a', 'A', static_cast<uint16_t>(zzhuyin::mod::kCapsLock | zzhuyin::mod::kShift)));
+    EXPECT_TRUE(o_shift.handled);
+    EXPECT_EQ(o_shift.commit_text, u"A");
+    EXPECT_EQ(engine.State(), zzhuyin::EngineState::Idle);
+
+    // English mode is not affected: CapsLock passes through normally
+    engine.SetNativeMode(false);
+    auto o_eng = engine.ProcessKey(MakeCharKey('A', 'A', zzhuyin::mod::kCapsLock));
+    EXPECT_FALSE(o_eng.handled);
+}
+
 TEST(T8_1_And_T8_2_LeftShiftShortPress) {
     zzhuyin::ZhuyinEngine engine(TestDict());
     EXPECT_TRUE(engine.IsNativeMode());

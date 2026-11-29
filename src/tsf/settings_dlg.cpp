@@ -40,6 +40,7 @@ enum ControlId : int {
     kIdBtnCharset = 206,
     kIdRadTraditional = 207,
     kIdRadSimplified = 208,
+    kIdChkIgnoreCapsLock = 209,
 
     // Advanced tab
     kIdBtnResetDefaults = 301,
@@ -197,6 +198,7 @@ struct SettingsApp {
     HWND cmb_orientation = nullptr;
     HWND cmb_theme = nullptr;
     HWND chk_associate = nullptr;
+    HWND chk_ignore_capslock = nullptr;
     HWND rad_traditional = nullptr;
     HWND rad_simplified = nullptr;
     HWND btn_charset = nullptr;
@@ -318,7 +320,7 @@ void ApplyThemeToMainWindow(SettingsApp& app) {
     }
 
     // Checkboxes & Radio buttons: disable visual style in Dark mode so WM_CTLCOLORSTATIC text color applies cleanly
-    for (HWND h : {app.chk_associate, app.rad_traditional, app.rad_simplified, app.rad_opt0, app.rad_opt1}) {
+    for (HWND h : {app.chk_associate, app.chk_ignore_capslock, app.rad_traditional, app.rad_simplified, app.rad_opt0, app.rad_opt1}) {
         ApplyUxTheme(h, dark ? L"" : nullptr, dark ? L"" : nullptr);
     }
 
@@ -779,6 +781,8 @@ void LoadConfigIntoUi(SettingsApp& app) {
     SendMessageW(app.cmb_theme, CB_SETCURSEL, app.cfg.ui.dark_theme ? 1 : 0, 0);
     SendMessageW(app.chk_associate, BM_SETCHECK,
                  app.cfg.engine.prompt_associate_phrase ? BST_CHECKED : BST_UNCHECKED, 0);
+    SendMessageW(app.chk_ignore_capslock, BM_SETCHECK,
+                 app.cfg.engine.ignore_capslock ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(app.rad_traditional, BM_SETCHECK,
                  app.cfg.engine.output_simplified ? BST_UNCHECKED : BST_CHECKED, 0);
     SendMessageW(app.rad_simplified, BM_SETCHECK,
@@ -912,6 +916,14 @@ void BuildControls(SettingsApp& app) {
         parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdChkAssociate)), app.hInst, nullptr);
     ApplyFont(app.chk_associate, app.font);
     app.tab0_ctrls.push_back(app.chk_associate);
+
+    app.chk_ignore_capslock = CreateWindowExW(
+        0, L"BUTTON", L"忽略 Caps Lock 狀態(L)",
+        WS_CHILD | WS_TABSTOP | BS_AUTOCHECKBOX,
+        app.S(232), app.S(248), app.S(220), app.S(22),
+        parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdChkIgnoreCapsLock)), app.hInst, nullptr);
+    ApplyFont(app.chk_ignore_capslock, app.font);
+    app.tab0_ctrls.push_back(app.chk_ignore_capslock);
 
     add_label(app.tab0_ctrls, L"輸出設定:", 26, 280, 70, 18);
     add_sep(app.tab0_ctrls, 96, 288, 360);
@@ -1142,6 +1154,11 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             if (id == kIdChkAssociate && code == BN_CLICKED) {
                 app->cfg.engine.prompt_associate_phrase =
                     (SendMessageW(app->chk_associate, BM_GETCHECK, 0, 0) == BST_CHECKED);
+                return 0;
+            }
+            if (id == kIdChkIgnoreCapsLock && code == BN_CLICKED) {
+                app->cfg.engine.ignore_capslock =
+                    (SendMessageW(app->chk_ignore_capslock, BM_GETCHECK, 0, 0) == BST_CHECKED);
                 return 0;
             }
             if (id == kIdRadTraditional && code == BN_CLICKED) {

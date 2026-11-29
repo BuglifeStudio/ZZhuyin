@@ -120,6 +120,7 @@ int main() {
         in_cfg.engine.layout = zzhuyin::KeyboardLayout::Eten;
         in_cfg.engine.prompt_associate_phrase = true;
         in_cfg.engine.charset_filter.include_ext_a = true;
+        in_cfg.engine.ignore_capslock = true;
         in_cfg.engine.output_simplified = true;
         in_cfg.engine.orientation = zzhuyin::CandidateOrientation::Horizontal;
         in_cfg.ui.font_size_pt = 16;
@@ -133,6 +134,7 @@ int main() {
             if (out_cfg.engine.layout != zzhuyin::KeyboardLayout::Eten ||
                 !out_cfg.engine.prompt_associate_phrase ||
                 !out_cfg.engine.charset_filter.include_ext_a ||
+                !out_cfg.engine.ignore_capslock ||
                 !out_cfg.engine.output_simplified ||
                 out_cfg.engine.orientation != zzhuyin::CandidateOrientation::Horizontal ||
                 out_cfg.ui.font_size_pt != 16 ||
@@ -166,6 +168,7 @@ int main() {
             parsed.ui.font_size_pt != in_cfg.ui.font_size_pt ||
             parsed.ui.dark_theme != in_cfg.ui.dark_theme ||
             parsed.engine.prompt_associate_phrase != in_cfg.engine.prompt_associate_phrase ||
+            parsed.engine.ignore_capslock != in_cfg.engine.ignore_capslock ||
             parsed.engine.output_simplified != in_cfg.engine.output_simplified ||
             parsed.engine.enable_punctuation_input != in_cfg.engine.enable_punctuation_input ||
             parsed.engine.enable_warning_beep != in_cfg.engine.enable_warning_beep ||

@@ -351,6 +351,15 @@ bool ZhuyinEngine::HandleComposerKey(const KeyEvent& ev, EngineOutput& out) {
                 return true;
             }
         }
+        // When ignoring CapsLock, Shift+letter was inverted back from lowercase to uppercase;
+        // commit directly so the host app doesn't receive Windows' CapsLock-inverted lowercase.
+        if (cfg_.ignore_capslock &&
+            (ev.modifiers & mod::kCapsLock) != 0 &&
+            (ev.modifiers & mod::kShift) != 0) {
+            out.commit_text.push_back(ev.unicode_char);
+            out.handled = true;
+            return true;
+        }
         return false;
     }
 
@@ -486,24 +495,38 @@ EngineOutput ZhuyinEngine::ProcessKey(const KeyEvent& ev) {
         }
     }
 
+    // When ignore_capslock is enabled in Chinese mode, undo CapsLock case inversion on ASCII letters
+    // so unshifted keys still compose Bopomofo and Shift+letter still outputs uppercase English.
+    KeyEvent effective_ev = ev;
+    if (cfg_.ignore_capslock &&
+        (ev.modifiers & mod::kCapsLock) != 0 &&
+        (ev.modifiers & (mod::kControl | mod::kAlt)) == 0) {
+        const bool has_shift = (ev.modifiers & mod::kShift) != 0;
+        if (!has_shift && effective_ev.unicode_char >= u'A' && effective_ev.unicode_char <= u'Z') {
+            effective_ev.unicode_char = static_cast<char16_t>(effective_ev.unicode_char + (u'a' - u'A'));
+        } else if (has_shift && effective_ev.unicode_char >= u'a' && effective_ev.unicode_char <= u'z') {
+            effective_ev.unicode_char = static_cast<char16_t>(effective_ev.unicode_char - (u'a' - u'A'));
+        }
+    }
+
     // Priority 2: Candidate window
-    if (HandleCandidateKey(ev, out)) {
+    if (HandleCandidateKey(effective_ev, out)) {
         PopulateViewState(out);
         return out;
     }
 
     // Priority 3: Bopomofo composer
-    if (HandleComposerKey(ev, out)) {
+    if (HandleComposerKey(effective_ev, out)) {
         PopulateViewState(out);
         return out;
     }
 
     // Priority 4: Direct full-width punctuation & full-shape ASCII (Numpad always stays half-width)
-    const bool has_ctrl_alt = (ev.modifiers & (mod::kControl | mod::kAlt)) != 0;
+    const bool has_ctrl_alt = (effective_ev.modifiers & (mod::kControl | mod::kAlt)) != 0;
     if (!has_ctrl_alt) {
-        const bool is_numpad = IsNumpadKey(ev.vk_code);
+        const bool is_numpad = IsNumpadKey(effective_ev.vk_code);
         if (cfg_.enable_punctuation_input && !is_numpad) {
-            if (auto punc = KeyMapper::MapDirectFullWidthPunctuation(ev.unicode_char)) {
+            if (auto punc = KeyMapper::MapDirectFullWidthPunctuation(effective_ev.unicode_char)) {
                 composer_.Clear();
                 out.commit_text.push_back(*punc);
                 out.handled = true;
@@ -512,7 +535,7 @@ EngineOutput ZhuyinEngine::ProcessKey(const KeyEvent& ev) {
             }
         }
         if (full_shape_ && !is_numpad) {
-            if (auto fw = KeyMapper::ToFullShapeAscii(ev.unicode_char)) {
+            if (auto fw = KeyMapper::ToFullShapeAscii(effective_ev.unicode_char)) {
                 composer_.Clear();
                 out.commit_text.push_back(*fw);
                 out.handled = true;
@@ -522,8 +545,8 @@ EngineOutput ZhuyinEngine::ProcessKey(const KeyEvent& ev) {
         }
         // If a pending #1 candidate was auto-committed on a pass-through printable key (e.g. 'A'),
         // commit both the candidate and the printable key so TSF eats and applies the event.
-        if (!out.commit_text.empty() && ev.unicode_char >= 0x20) {
-            out.commit_text.push_back(ev.unicode_char);
+        if (!out.commit_text.empty() && effective_ev.unicode_char >= 0x20) {
+            out.commit_text.push_back(effective_ev.unicode_char);
             out.handled = true;
         }
     }

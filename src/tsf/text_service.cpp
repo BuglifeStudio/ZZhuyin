@@ -694,6 +694,7 @@ void TextService::InitLangBar() {
     LangBarCallbacks cbs;
     cbs.is_native = [this]() { return engine_ ? engine_->IsNativeMode() : true; };
     cbs.is_full_shape = [this]() { return engine_ ? engine_->IsFullShapeMode() : false; };
+    cbs.is_simplified = [this]() { return config_.engine.output_simplified; };
     cbs.get_config = [this]() {
         config_ = ConfigStore::Load();
         return config_;
@@ -743,6 +744,8 @@ void TextService::UninitLangBar() {
 }
 
 void TextService::ApplyPersistedConfig(const PersistedConfig& cfg) {
+    const bool script_changed =
+        (config_.engine.output_simplified != cfg.engine.output_simplified);
     config_ = cfg;
     if (engine_) {
         engine_->SetConfig(cfg.engine);
@@ -752,6 +755,9 @@ void TextService::ApplyPersistedConfig(const PersistedConfig& cfg) {
     candidate_wnd_.SetFontSizePt(cfg.ui.font_size_pt);
     candidate_wnd_.SetDarkTheme(cfg.ui.dark_theme);
     symbol_wnd_.SetDarkTheme(cfg.ui.dark_theme);
+    if (script_changed && lang_bar_btn_) {
+        lang_bar_btn_->NotifyUpdate();
+    }
 }
 
 // ITfThreadMgrEventSink

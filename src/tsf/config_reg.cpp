@@ -71,6 +71,9 @@ PersistedConfig ConfigStore::Load(const wchar_t* sub_key) {
     if (ReadDword(hKey, L"RightShiftToggleMode", v)) {
         cfg.engine.right_shift_toggle_mode = (v != 0);
     }
+    if (ReadDword(hKey, L"IgnoreCapsLock", v)) {
+        cfg.engine.ignore_capslock = (v != 0);
+    }
     if (ReadDword(hKey, L"OutputSimplified", v)) {
         cfg.engine.output_simplified = (v != 0);
     }
@@ -109,6 +112,7 @@ bool ConfigStore::Save(const PersistedConfig& cfg, const wchar_t* sub_key) {
     ok &= WriteDword(hKey, L"EnableWarningBeep", cfg.engine.enable_warning_beep ? 1u : 0u);
     ok &= WriteDword(hKey, L"LeftShiftToggleMode", cfg.engine.left_shift_toggle_mode ? 1u : 0u);
     ok &= WriteDword(hKey, L"RightShiftToggleMode", cfg.engine.right_shift_toggle_mode ? 1u : 0u);
+    ok &= WriteDword(hKey, L"IgnoreCapsLock", cfg.engine.ignore_capslock ? 1u : 0u);
     ok &= WriteDword(hKey, L"OutputSimplified", cfg.engine.output_simplified ? 1u : 0u);
     ok &= WriteDword(hKey, L"CandidateOrientation", static_cast<DWORD>(cfg.engine.orientation));
     ok &= WriteDword(hKey, L"FontSizePt", static_cast<DWORD>(std::clamp(cfg.ui.font_size_pt, 9, 28)));
@@ -240,6 +244,7 @@ std::string ConfigStore::ToYaml(const PersistedConfig& cfg) {
         << "enable_warning_beep: " << (cfg.engine.enable_warning_beep ? "true" : "false") << "\n"
         << "left_shift_toggle_mode: " << (cfg.engine.left_shift_toggle_mode ? "true" : "false") << "\n"
         << "right_shift_toggle_mode: " << (cfg.engine.right_shift_toggle_mode ? "true" : "false") << "\n"
+        << "ignore_capslock: " << (cfg.engine.ignore_capslock ? "true" : "false") << "\n"
         << "charset_filter:\n"
         << "  output_big5_only: " << (cfg.engine.charset_filter.output_big5_only ? "true" : "false") << "\n"
         << "  include_ext_a: " << (cfg.engine.charset_filter.include_ext_a ? "true" : "false") << "\n"
@@ -334,6 +339,8 @@ bool ConfigStore::FromYaml(const std::string& yaml_text, PersistedConfig& out_cf
             if (ParseBool(val, bval)) { parsed.engine.left_shift_toggle_mode = bval; ++recognized_keys; }
         } else if (full_key == "right_shift_toggle_mode") {
             if (ParseBool(val, bval)) { parsed.engine.right_shift_toggle_mode = bval; ++recognized_keys; }
+        } else if (full_key == "ignore_capslock") {
+            if (ParseBool(val, bval)) { parsed.engine.ignore_capslock = bval; ++recognized_keys; }
         } else if (full_key == "charset_filter.output_big5_only" || full_key == "output_big5_only") {
             if (ParseBool(val, bval)) { parsed.engine.charset_filter.output_big5_only = bval; ++recognized_keys; }
         } else if (full_key == "charset_filter.include_ext_a" || full_key == "include_ext_a") {
