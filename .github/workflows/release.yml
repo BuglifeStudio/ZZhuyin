@@ -169,7 +169,7 @@ jobs:
             dist/ZZhuyin-Setup-*-arm64.exe
 
   build-macos-universal:
-    runs-on: macos-14
+    runs-on: macos-latest
     outputs:
       version: ${{ steps.ver.outputs.version }}
 
