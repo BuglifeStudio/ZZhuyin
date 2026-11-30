@@ -63,6 +63,32 @@
                 <key>tsInputModeScriptKey</key>
                 <string>smTradChinese</string>
             </dict>
+            <key>com.buglife.inputmethod.ZZhuyin.Simplified</key>
+            <dict>
+                <key>TISIntendedLanguage</key>
+                <string>zh-Hans</string>
+                <key>tsInputModeAlternateMenuIconFileKey</key>
+                <string>zzhuyin_menu_simp.tiff</string>
+                <key>tsInputModeCharacterRepertoireKey</key>
+                <array>
+                    <string>Hans</string>
+                    <string>Han</string>
+                </array>
+                <key>tsInputModeDefaultStateKey</key>
+                <true/>
+                <key>tsInputModeIsVisibleKey</key>
+                <false/>
+                <key>tsInputModeKeyEquivalentModifiersKey</key>
+                <integer>4608</integer>
+                <key>tsInputModeMenuIconFileKey</key>
+                <string>zzhuyin_menu_simp.tiff</string>
+                <key>tsInputModePaletteIconFileKey</key>
+                <string>zzhuyin_menu_simp.tiff</string>
+                <key>tsInputModePrimaryInScriptKey</key>
+                <false/>
+                <key>tsInputModeScriptKey</key>
+                <string>smSimpChinese</string>
+            </dict>
         </dict>
         <key>tsVisibleInputModeOrderedArrayKey</key>
         <array>

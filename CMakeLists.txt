@@ -83,20 +83,22 @@ if(APPLE)
     set(ZZHUYIN_MACOS_RES_DIR "${CMAKE_CURRENT_BINARY_DIR}/macos_resources")
     set(ZZHUYIN_MACOS_ICNS "${ZZHUYIN_MACOS_RES_DIR}/zzhuyin.icns")
     set(ZZHUYIN_MACOS_MENU_TIFF "${ZZHUYIN_MACOS_RES_DIR}/zzhuyin_menu.tiff")
+    set(ZZHUYIN_MACOS_MENU_SIMP_TIFF "${ZZHUYIN_MACOS_RES_DIR}/zzhuyin_menu_simp.tiff")
     add_custom_command(
-        OUTPUT "${ZZHUYIN_MACOS_ICNS}" "${ZZHUYIN_MACOS_MENU_TIFF}"
+        OUTPUT "${ZZHUYIN_MACOS_ICNS}" "${ZZHUYIN_MACOS_MENU_TIFF}" "${ZZHUYIN_MACOS_MENU_SIMP_TIFF}"
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/make_macos_icons.py"
             --ico "${CMAKE_CURRENT_SOURCE_DIR}/src/tsf/zzhuyin.ico"
             --out-dir "${ZZHUYIN_MACOS_RES_DIR}"
         DEPENDS
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/make_macos_icons.py"
             "${CMAKE_CURRENT_SOURCE_DIR}/src/tsf/zzhuyin.ico"
-        COMMENT "Generating macOS .icns and HiDPI menu bar icon"
+        COMMENT "Generating macOS .icns and HiDPI menu bar icons"
         VERBATIM
     )
     set_source_files_properties(
         "${ZZHUYIN_MACOS_ICNS}"
         "${ZZHUYIN_MACOS_MENU_TIFF}"
+        "${ZZHUYIN_MACOS_MENU_SIMP_TIFF}"
         PROPERTIES GENERATED TRUE MACOSX_PACKAGE_LOCATION "Resources"
     )
     set_source_files_properties(
@@ -113,6 +115,7 @@ if(APPLE)
         src/macos/ZZhuyinInputController.mm
         "${ZZHUYIN_MACOS_ICNS}"
         "${ZZHUYIN_MACOS_MENU_TIFF}"
+        "${ZZHUYIN_MACOS_MENU_SIMP_TIFF}"
         src/macos/Resources/zh_TW.lproj/InfoPlist.strings
         src/macos/Resources/en.lproj/InfoPlist.strings
     )

@@ -17,7 +17,7 @@
 - **跨平台共用設定層與 macOS 封裝／CI 自動化**：
   - 將 `PersistedConfig`、`UiConfig` 與 YAML 序列化抽離至平台無關共用模組 `src/shared/`。
   - 新增本機安裝／移除／封裝腳本（`scripts/macos_install_local.sh`、`scripts/macos_uninstall.sh`、`scripts/macos_package.sh`）與 `.pkg` `postinstall` 自動註冊機制（`TISRegisterInputSource` / `TISEnableInputSource`）。
-  - 更新 `.github/workflows/release.yml`，新增 `build-macos-universal`（`macos-14`）自動編譯測試並打包 `ZZhuyin-<版本>-macOS-Universal.pkg` 與 `.dmg`，與 Windows 安裝檔一併發佈至 GitHub Release。
+  - 更新 `.github/workflows/release.yml`，新增 `build-macos-universal`（`macos-latest`）自動編譯測試並打包 `ZZhuyin-<版本>-macOS-Universal.pkg`，與 Windows 安裝檔一併發佈至 GitHub Release。
 
 ---
 
