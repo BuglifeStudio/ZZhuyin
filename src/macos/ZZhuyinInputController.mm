@@ -1,6 +1,5 @@
 #import "macos/ZZhuyinInputController.h"
 
-#import <ApplicationServices/ApplicationServices.h>
 #import <Carbon/Carbon.h>
 
 #import "macos/MacCandidatePanel.h"
@@ -23,36 +22,6 @@ bool IsRestrictedToAsciiInputMode(NSString* mode) {
     }
     return ([mode rangeOfString:@"Password" options:NSCaseInsensitiveSearch].location != NSNotFound) ||
            ([mode rangeOfString:@"Roman" options:NSCaseInsensitiveSearch].location != NSNotFound);
-}
-
-bool IsFocusedElementSecureTextField() {
-    if (!AXIsProcessTrusted()) {
-        return false;
-    }
-    AXUIElementRef systemWide = AXUIElementCreateSystemWide();
-    if (!systemWide) {
-        return false;
-    }
-    CFTypeRef focusedObj = nullptr;
-    bool isSecure = false;
-    if (AXUIElementCopyAttributeValue(systemWide, kAXFocusedUIElementAttribute, &focusedObj) == kAXErrorSuccess &&
-        focusedObj != nullptr) {
-        AXUIElementRef focusedEl = static_cast<AXUIElementRef>(focusedObj);
-        CFTypeRef subroleObj = nullptr;
-        if (AXUIElementCopyAttributeValue(focusedEl, kAXSubroleAttribute, &subroleObj) == kAXErrorSuccess &&
-            subroleObj != nullptr) {
-            if (CFGetTypeID(subroleObj) == CFStringGetTypeID()) {
-                NSString* subrole = (__bridge NSString*)static_cast<CFStringRef>(subroleObj);
-                if ([subrole isEqualToString:(__bridge NSString*)kAXSecureTextFieldSubrole]) {
-                    isSecure = true;
-                }
-            }
-            CFRelease(subroleObj);
-        }
-        CFRelease(focusedObj);
-    }
-    CFRelease(systemWide);
-    return isSecure;
 }
 
 } // namespace
@@ -94,12 +63,54 @@ bool IsFocusedElementSecureTextField() {
 }
 
 - (void)syncMenuBarInputModeForClient:(id)client simplified:(BOOL)simplified {
+    NSString* targetSuffix = simplified ? @".Simplified" : @".Zhuyin";
+    NSString* modeKey = simplified
+        ? @"com.buglife.inputmethod.ZZhuyin.Simplified"
+        : @"com.buglife.inputmethod.ZZhuyin.Zhuyin";
+
+    // Avoid redundant switches (prevents activateServer: recursion).
+    TISInputSourceRef current = TISCopyCurrentKeyboardInputSource();
+    if (current) {
+        CFStringRef curIdRef = static_cast<CFStringRef>(
+            TISGetInputSourceProperty(current, kTISPropertyInputSourceID));
+        NSString* curId = curIdRef ? (__bridge NSString*)curIdRef : nil;
+        const BOOL alreadyActive = (curId != nil && [curId hasSuffix:targetSuffix]);
+        const BOOL isZZhuyinActive = (curId != nil && [curId rangeOfString:@"ZZhuyin"].location != NSNotFound);
+        CFRelease(current);
+        if (alreadyActive || !isZZhuyinActive) {
+            return;
+        }
+    }
+
+    // Ensure the target input mode is enabled in TIS and select it so macOS updates the Menu Bar icon.
+    NSString* bundleId = [[NSBundle mainBundle] bundleIdentifier];
+    if (!bundleId) {
+        bundleId = @"com.buglife.inputmethod.ZZhuyin";
+    }
+    NSDictionary* filter = @{ (__bridge NSString*)kTISPropertyBundleID: bundleId };
+    CFArrayRef cfList = TISCreateInputSourceList((__bridge CFDictionaryRef)filter, true);
+    if (cfList) {
+        NSArray* sources = (__bridge_transfer NSArray*)cfList;
+        for (id item in sources) {
+            TISInputSourceRef src = (__bridge TISInputSourceRef)item;
+            CFStringRef idRef = static_cast<CFStringRef>(
+                TISGetInputSourceProperty(src, kTISPropertyInputSourceID));
+            NSString* srcId = idRef ? (__bridge NSString*)idRef : nil;
+            if (srcId && [srcId hasSuffix:targetSuffix]) {
+                CFBooleanRef enabled = static_cast<CFBooleanRef>(
+                    TISGetInputSourceProperty(src, kTISPropertyInputSourceIsEnabled));
+                if (enabled != kCFBooleanTrue) {
+                    TISEnableInputSource(src);
+                }
+                TISSelectInputSource(src);
+                break;
+            }
+        }
+    }
+
     id targetClient = client ? client : [self client];
     if ([targetClient respondsToSelector:@selector(selectInputMode:)]) {
-        NSString* modeId = simplified
-            ? @"com.buglife.inputmethod.ZZhuyin.Simplified"
-            : @"com.buglife.inputmethod.ZZhuyin.Zhuyin";
-        [targetClient selectInputMode:modeId];
+        [targetClient selectInputMode:modeKey];
     }
 }
 
@@ -286,7 +297,7 @@ bool IsFocusedElementSecureTextField() {
     id client = [self client] ? [self client] : sender;
 
     // Never intercept keys in password / Roman-restricted fields so raw ASCII/numbers pass through.
-    if (_restrictedAsciiMode || IsSecureEventInputEnabled() || IsFocusedElementSecureTextField()) {
+    if (_restrictedAsciiMode || IsSecureEventInputEnabled()) {
         [self clearCompositionWithClient:client];
         return NO;
     }
