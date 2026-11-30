@@ -307,15 +307,22 @@ bool IsRestrictedToAsciiInputMode(NSString* mode) {
         return NO;
     }
 
-    // Pass Command shortcuts straight through to macOS.
+    // Pass Command shortcuts straight through to macOS; dismiss associate panel if open.
     if ((event.modifierFlags & NSEventModifierFlagCommand) != 0) {
+        if ([[MacCandidatePanel sharedPanel] isVisible] && !_hadMarkedText) {
+            [_engineBridge reset];
+            [[MacCandidatePanel sharedPanel] hide];
+        }
         return NO;
     }
 
     ZZhuyinBridgeOutput* out = [_engineBridge processEvent:event];
     if (!out.handled) {
-        // Still clear stale marked text if an unhandled key cleared composition (e.g. Numpad).
-        if (_hadMarkedText && out.composition.length == 0 && out.commitText.length == 0) {
+        // Still sync UI if an unhandled key cleared composition or closed the associate window
+        // (e.g. Backspace, Enter without selection, Numpad, or uppercase English).
+        if (_hadMarkedText ||
+            [[MacCandidatePanel sharedPanel] isVisible] ||
+            [[MacSymbolPanel sharedPanel] isVisible]) {
             [self applyBridgeOutput:out client:client];
         }
         return NO;
