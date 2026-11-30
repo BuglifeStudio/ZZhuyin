@@ -31,6 +31,8 @@ public:
 
     EngineState State() const;
     void Reset();
+    // Marks any in-progress Shift short-press as interrupted (e.g. when Command chord occurs on macOS).
+    void InterruptShiftToggle() { shift_interrupted_ = true; }
 
 private:
     bool HandleShiftShortPress(const KeyEvent& ev, EngineOutput& out);

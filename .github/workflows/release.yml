@@ -19,6 +19,8 @@ permissions:
 jobs:
   build-installers:
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
 
     steps:
       - name: Checkout repository
@@ -37,7 +39,7 @@ jobs:
             if ($cmake -match 'project\(ZZhuyin\s+VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)') {
               $version = $Matches[1]
             } else {
-              $version = "0.1.6"
+              $version = "0.2.0"
             }
           }
           echo "version=$version" >> $env:GITHUB_OUTPUT
@@ -160,20 +162,97 @@ jobs:
       - name: Upload Installer Artifacts
         uses: actions/upload-artifact@v6
         with:
-          name: ZZhuyin-Installers-${{ steps.ver.outputs.version }}
+          name: ZZhuyin-Installers-Windows-${{ steps.ver.outputs.version }}
           path: |
             dist/ZZhuyin-Setup-*-x64.exe
             dist/ZZhuyin-Setup-*-x86.exe
             dist/ZZhuyin-Setup-*-arm64.exe
 
+  build-macos-universal:
+    runs-on: macos-14
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Determine version
+        id: ver
+        shell: bash
+        run: |
+          version="${{ github.event.inputs.version }}"
+          if [[ -z "$version" && "${{ github.ref_type }}" == "tag" ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          fi
+          if [[ -z "$version" ]]; then
+            version="$(sed -nE 's/^project\(ZZhuyin[[:space:]]+VERSION[[:space:]]+([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CMakeLists.txt | head -n 1)"
+            version="${version:-0.2.0}"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Building ZZhuyin macOS Universal version: $version"
+
+      - name: Build open-source zzhuyin.zdict (libchewing-data)
+        shell: bash
+        run: |
+          mkdir -p dist
+          python3 tools/build_zdict.py --fetch-chewing -o dist/zzhuyin.zdict
+
+      - name: Build & Test macOS Universal (arm64 + x86_64)
+        shell: bash
+        run: |
+          cmake -S . -B build-macos-release \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+            -DZZHUYIN_ZDICT_PATH="${PWD}/dist/zzhuyin.zdict"
+          cmake --build build-macos-release --parallel
+          ctest --test-dir build-macos-release --output-on-failure
+          lipo -info build-macos-release/ZZhuyin.app/Contents/MacOS/ZZhuyin
+
+      - name: Package macOS Universal (.pkg + .dmg)
+        shell: bash
+        run: |
+          chmod +x scripts/macos_package.sh installer/macos/postinstall
+          ./scripts/macos_package.sh \
+            --app build-macos-release/ZZhuyin.app \
+            --version "${{ steps.ver.outputs.version }}" \
+            --out-dir dist
+
+      - name: Upload macOS Universal Artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: ZZhuyin-Installers-macOS-${{ steps.ver.outputs.version }}
+          path: |
+            dist/ZZhuyin-*-macOS-Universal.pkg
+            dist/ZZhuyin-*-macOS-Universal.dmg
+
+  publish-release:
+    needs: [build-installers, build-macos-universal]
+    if: inputs.publish_release == true
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download Windows Installers
+        uses: actions/download-artifact@v6
+        with:
+          name: ZZhuyin-Installers-Windows-${{ needs.build-installers.outputs.version }}
+          path: dist
+
+      - name: Download macOS Universal Installers
+        uses: actions/download-artifact@v6
+        with:
+          name: ZZhuyin-Installers-macOS-${{ needs.build-macos-universal.outputs.version }}
+          path: dist
+
       - name: Publish GitHub Release
-        if: inputs.publish_release == true
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: v${{ steps.ver.outputs.version }}
-          name: Z注音 v${{ steps.ver.outputs.version }}
+          tag_name: v${{ needs.build-installers.outputs.version }}
+          name: Z注音 v${{ needs.build-installers.outputs.version }}
           files: |
             dist/ZZhuyin-Setup-*-x64.exe
             dist/ZZhuyin-Setup-*-x86.exe
             dist/ZZhuyin-Setup-*-arm64.exe
+            dist/ZZhuyin-*-macOS-Universal.pkg
+            dist/ZZhuyin-*-macOS-Universal.dmg
           generate_release_notes: true

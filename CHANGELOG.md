@@ -4,6 +4,23 @@
 
 ---
 
+## [0.2.0] - 2026-11-30
+
+### 新增與改進
+- **新增 macOS Universal 原生輸入法（Apple Silicon `arm64` + Intel `x86_64`）**：
+  - 基於 **InputMethodKit（`IMKServer` / `IMKInputController`）** 實作原生 `ZZhuyin.app` 輸入法，共用純 C++20 核心引擎 `zzhuyin_core`，完整保留 Windows 7 傳統注音（「ㄅ半」）固定候選排序、4-Slot 亂序拼字、四種鍵盤配置（標準大千／倚天／IBM／精業）、9 字分頁、相關字詞（`Shift + 1`～`9`）與 Numpad 半形輸出規則。
+  - 配合 macOS 系統原生的 ABC 輸入法切換習慣，macOS 版專注於中文注音輸入（移除輸入法內部中／英數切換與 Shift 短按切換，並放行 `Ctrl + Space` 與 `Command` 系統快捷鍵）。
+  - 實作 **原生非搶焦點浮動候選字視窗**（`MacCandidatePanel`：直／橫排、100%～200% 字級、滑鼠選字、Retina 多螢幕游標定位防裁切）與 **`Control + Option + ,` 47 鍵全形標點符號小鍵盤**（`MacSymbolPanel`：支援拖曳、實體鍵與滑鼠點選，並修正 Chromium / Electron 應用程式呼叫符號表時漏出半形 `,` 的問題）。
+  - 實作 **原生 4 頁籤設定視窗**（一般／進階／鍵盤即時 5 排注音預覽／設定檔 YAML 匯出與匯入）與「字元集設定」Sheet，並支援透過 `CFStringTransform` 即時輸出繁體／簡體中文；設定透過 `NSUserDefaults` 持久化並與 Windows 版 `.yaml` 設定檔互通。
+  - 外觀主題新增 **「跟隨系統 (System)」** 預設模式（同時保留淺色／深色手動切換），設定視窗、候選字窗與符號小鍵盤皆隨 macOS 系統深淺模式即時同步。
+  - 沿用 Windows 版原版彩色青綠 `ㄅ` 圖示產出 macOS `.icns` 與 HiDPI 選單列 `.tiff` 圖示。
+- **跨平台共用設定層與 macOS 封裝／CI 自動化**：
+  - 將 `PersistedConfig`、`UiConfig` 與 YAML 序列化抽離至平台無關共用模組 `src/shared/`。
+  - 新增本機安裝／移除／封裝腳本（`scripts/macos_install_local.sh`、`scripts/macos_uninstall.sh`、`scripts/macos_package.sh`）與 `.pkg` `postinstall` 自動註冊機制（`TISRegisterInputSource` / `TISEnableInputSource`）。
+  - 更新 `.github/workflows/release.yml`，新增 `build-macos-universal`（`macos-14`）自動編譯測試並打包 `ZZhuyin-<版本>-macOS-Universal.pkg` 與 `.dmg`，與 Windows 安裝檔一併發佈至 GitHub Release。
+
+---
+
 ## [0.1.6] - 2026-11-29
 
 ### 新增與改進

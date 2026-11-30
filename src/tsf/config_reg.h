@@ -1,21 +1,14 @@
 #pragma once
 
-#include "core/types.h"
+#include "shared/config.h"
 
 #include <windows.h>
 #include <string>
 
 namespace zzhuyin::tsf {
 
-struct UiConfig {
-    int font_size_pt = 12;
-    bool dark_theme = false;
-};
-
-struct PersistedConfig {
-    zzhuyin::EngineConfig engine{};
-    UiConfig ui{};
-};
+using UiConfig = zzhuyin::UiConfig;
+using PersistedConfig = zzhuyin::PersistedConfig;
 
 class ConfigStore {
 public:

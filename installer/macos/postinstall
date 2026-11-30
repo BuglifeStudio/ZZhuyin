@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+
+APP_BIN="/Library/Input Methods/ZZhuyin.app/Contents/MacOS/ZZhuyin"
+
+# Terminate any running ZZhuyin input method process so macOS reloads the updated bundle.
+/usr/bin/pkill -x ZZhuyin 2>/dev/null || true
+
+# Register and enable ZZhuyin in the active console user's live TIS session
+# so it appears immediately in the Menu Bar Input Menu without requiring logout.
+CONSOLE_USER="$(/usr/bin/stat -f '%Su' /dev/console 2>/dev/null || true)"
+if [ -n "${CONSOLE_USER}" ] && [ "${CONSOLE_USER}" != "root" ] && [ -x "${APP_BIN}" ]; then
+    CONSOLE_UID="$(/usr/bin/id -u "${CONSOLE_USER}" 2>/dev/null || true)"
+    if [ -n "${CONSOLE_UID}" ]; then
+        /bin/launchctl asuser "${CONSOLE_UID}" "${APP_BIN}" --register-and-enable 2>/dev/null || true
+    fi
+fi
+
+exit 0
