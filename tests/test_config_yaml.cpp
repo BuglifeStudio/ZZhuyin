@@ -1,0 +1,89 @@
+#include "shared/config.h"
+#include "test_runner.h"
+
+#include <filesystem>
+#include <string>
+
+TEST(ConfigYamlRoundTrip) {
+    zzhuyin::PersistedConfig in_cfg{};
+    in_cfg.engine.layout = zzhuyin::KeyboardLayout::Eten;
+    in_cfg.engine.default_native_mode = false;
+    in_cfg.engine.orientation = zzhuyin::CandidateOrientation::Horizontal;
+    in_cfg.engine.prompt_associate_phrase = true;
+    in_cfg.engine.output_simplified = true;
+    in_cfg.engine.enable_punctuation_input = false;
+    in_cfg.engine.enable_warning_beep = false;
+    in_cfg.engine.left_shift_toggle_mode = false;
+    in_cfg.engine.right_shift_toggle_mode = true;
+    in_cfg.engine.ignore_capslock = true;
+    in_cfg.engine.charset_filter.output_big5_only = true;
+    in_cfg.engine.charset_filter.include_ext_a = true;
+    in_cfg.engine.charset_filter.include_ext_b = true;
+    in_cfg.engine.charset_filter.allow_cns = true;
+    in_cfg.engine.charset_filter.include_hkscs = true;
+    in_cfg.ui.font_size_pt = 18;
+    in_cfg.ui.theme_mode = zzhuyin::ThemeMode::Dark;
+    in_cfg.ui.dark_theme = true;
+
+    const std::string yaml = zzhuyin::ConfigSerializer::ToYaml(in_cfg);
+    zzhuyin::PersistedConfig parsed{};
+    EXPECT_TRUE(zzhuyin::ConfigSerializer::FromYaml(yaml, parsed));
+
+    EXPECT_EQ(parsed.engine.layout, in_cfg.engine.layout);
+    EXPECT_EQ(parsed.engine.default_native_mode, in_cfg.engine.default_native_mode);
+    EXPECT_EQ(parsed.engine.orientation, in_cfg.engine.orientation);
+    EXPECT_EQ(parsed.engine.prompt_associate_phrase, in_cfg.engine.prompt_associate_phrase);
+    EXPECT_EQ(parsed.engine.output_simplified, in_cfg.engine.output_simplified);
+    EXPECT_EQ(parsed.engine.enable_punctuation_input, in_cfg.engine.enable_punctuation_input);
+    EXPECT_EQ(parsed.engine.enable_warning_beep, in_cfg.engine.enable_warning_beep);
+    EXPECT_EQ(parsed.engine.left_shift_toggle_mode, in_cfg.engine.left_shift_toggle_mode);
+    EXPECT_EQ(parsed.engine.right_shift_toggle_mode, in_cfg.engine.right_shift_toggle_mode);
+    EXPECT_EQ(parsed.engine.ignore_capslock, in_cfg.engine.ignore_capslock);
+    EXPECT_EQ(parsed.engine.charset_filter.output_big5_only, in_cfg.engine.charset_filter.output_big5_only);
+    EXPECT_EQ(parsed.engine.charset_filter.include_ext_a, in_cfg.engine.charset_filter.include_ext_a);
+    EXPECT_EQ(parsed.engine.charset_filter.include_ext_b, in_cfg.engine.charset_filter.include_ext_b);
+    EXPECT_EQ(parsed.engine.charset_filter.allow_cns, in_cfg.engine.charset_filter.allow_cns);
+    EXPECT_EQ(parsed.engine.charset_filter.include_hkscs, in_cfg.engine.charset_filter.include_hkscs);
+    EXPECT_EQ(parsed.ui.font_size_pt, 18);
+    EXPECT_EQ(parsed.ui.dark_theme, true);
+}
+
+TEST(ConfigYamlBomCommentsAndClamp) {
+    const std::string yaml =
+        "\xEF\xBB\xBF# comment\r\n"
+        "keyboard_layout: \"gin_yieh\" # inline comment\r\n"
+        "font_size_pt: 99\r\n"
+        "dark_theme: yes\r\n";
+
+    zzhuyin::PersistedConfig parsed{};
+    EXPECT_TRUE(zzhuyin::ConfigSerializer::FromYaml(yaml, parsed));
+    EXPECT_EQ(parsed.engine.layout, zzhuyin::KeyboardLayout::GinYieh);
+    EXPECT_EQ(parsed.ui.font_size_pt, zzhuyin::UiConfig::kMaxFontSizePt);
+    EXPECT_TRUE(parsed.ui.dark_theme);
+
+    zzhuyin::PersistedConfig bad{};
+    EXPECT_FALSE(zzhuyin::ConfigSerializer::FromYaml("unknown_key: true\n", bad));
+}
+
+TEST(ConfigYamlFileExportImport) {
+    const auto temp_path =
+        std::filesystem::temp_directory_path() / "zzhuyin_test_config_roundtrip.yaml";
+
+    zzhuyin::PersistedConfig in_cfg{};
+    in_cfg.engine.layout = zzhuyin::KeyboardLayout::Ibm;
+    in_cfg.engine.ignore_capslock = true;
+    in_cfg.ui.font_size_pt = 15;
+    in_cfg.ui.dark_theme = true;
+
+    EXPECT_TRUE(zzhuyin::ConfigSerializer::ExportYamlFile(in_cfg, temp_path));
+
+    zzhuyin::PersistedConfig out_cfg{};
+    EXPECT_TRUE(zzhuyin::ConfigSerializer::ImportYamlFile(temp_path, out_cfg));
+    EXPECT_EQ(out_cfg.engine.layout, zzhuyin::KeyboardLayout::Ibm);
+    EXPECT_TRUE(out_cfg.engine.ignore_capslock);
+    EXPECT_EQ(out_cfg.ui.font_size_pt, 15);
+    EXPECT_TRUE(out_cfg.ui.dark_theme);
+
+    std::error_code ec;
+    std::filesystem::remove(temp_path, ec);
+}

@@ -1,0 +1,468 @@
+#import "macos/MacCandidatePanel.h"
+
+#include <algorithm>
+#include <vector>
+
+namespace zzhuyin::macos {
+
+NSRect ComputeCandidateFrameNearCaret(NSRect caretRect, NSSize panelSize, NSRect visibleFrame) {
+    constexpr CGFloat kGap = 4.0;
+
+    // Default: directly below the caret line rect (macOS Y increases upward).
+    CGFloat x = caretRect.origin.x;
+    CGFloat y = caretRect.origin.y - panelSize.height - kGap;
+
+    // Flip above the caret if placing below would clip past the bottom of visibleFrame.
+    if (y < NSMinY(visibleFrame)) {
+        y = NSMaxY(caretRect) + kGap;
+    }
+
+    // Clamp horizontally within visibleFrame.
+    if (x + panelSize.width > NSMaxX(visibleFrame)) {
+        x = NSMaxX(visibleFrame) - panelSize.width;
+    }
+    if (x < NSMinX(visibleFrame)) {
+        x = NSMinX(visibleFrame);
+    }
+
+    // Clamp vertically within visibleFrame.
+    if (y + panelSize.height > NSMaxY(visibleFrame)) {
+        y = NSMaxY(visibleFrame) - panelSize.height;
+    }
+    if (y < NSMinY(visibleFrame)) {
+        y = NSMinY(visibleFrame);
+    }
+
+    return NSMakeRect(std::floor(x), std::floor(y), std::ceil(panelSize.width), std::ceil(panelSize.height));
+}
+
+} // namespace zzhuyin::macos
+
+namespace {
+
+constexpr CGFloat kPadX       = 10.0;
+constexpr CGFloat kPadY       = 6.0;
+constexpr CGFloat kItemGap    = 4.0;
+constexpr CGFloat kMinWidth   = 140.0;
+constexpr CGFloat kCornerRad  = 8.0;
+
+NSColor* RgbaColor(int r, int g, int b, CGFloat a = 1.0) {
+    return [NSColor colorWithSRGBRed:r / 255.0 green:g / 255.0 blue:b / 255.0 alpha:a];
+}
+
+NSScreen* ScreenForRect(NSRect rect) {
+    NSPoint center = NSMakePoint(NSMidX(rect), NSMidY(rect));
+    for (NSScreen* screen in [NSScreen screens]) {
+        if (NSPointInRect(center, screen.frame)) {
+            return screen;
+        }
+    }
+    return [NSScreen mainScreen];
+}
+
+} // namespace
+
+@interface ZZhuyinNonActivatingPanel : NSPanel
+@end
+
+@implementation ZZhuyinNonActivatingPanel
+- (BOOL)canBecomeKeyWindow { return NO; }
+- (BOOL)canBecomeMainWindow { return NO; }
+@end
+
+@interface ZZhuyinCandidateContentView : NSView
+@property (nonatomic, strong, nullable) ZZhuyinBridgeCandidateView* candidateView;
+@property (nonatomic, assign) zzhuyin::CandidateOrientation orientation;
+@property (nonatomic, assign) NSInteger fontSizePt;
+@property (nonatomic, assign) BOOL darkTheme;
+@property (nonatomic, copy, nullable) void (^onSelect)(NSUInteger pageOffset);
+
+- (NSSize)computeLayout;
+@end
+
+@implementation ZZhuyinCandidateContentView {
+    std::vector<NSRect> _itemRects;
+    NSRect _footerRect;
+    NSInteger _hoverIndex;
+    NSTrackingArea* _trackingArea;
+}
+
+- (instancetype)initWithFrame:(NSRect)frameRect {
+    self = [super initWithFrame:frameRect];
+    if (self) {
+        _fontSizePt = 12;
+        _orientation = zzhuyin::CandidateOrientation::Vertical;
+        _hoverIndex = -1;
+    }
+    return self;
+}
+
+- (BOOL)isFlipped {
+    return YES;
+}
+
+- (BOOL)acceptsFirstMouse:(NSEvent*)event {
+    (void)event;
+    return YES;
+}
+
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+    if (_trackingArea) {
+        [self removeTrackingArea:_trackingArea];
+        _trackingArea = nil;
+    }
+    NSTrackingAreaOptions opts =
+        NSTrackingMouseEnteredAndExited |
+        NSTrackingMouseMoved |
+        NSTrackingActiveAlways |
+        NSTrackingInVisibleRect;
+    _trackingArea = [[NSTrackingArea alloc] initWithRect:self.bounds
+                                                 options:opts
+                                                   owner:self
+                                                userInfo:nil];
+    [self addTrackingArea:_trackingArea];
+}
+
+- (NSFont*)itemFont {
+    return [NSFont systemFontOfSize:static_cast<CGFloat>(_fontSizePt) weight:NSFontWeightRegular];
+}
+
+- (NSFont*)footerFont {
+    CGFloat pt = std::max(10.0, static_cast<CGFloat>(_fontSizePt) * 0.85);
+    return [NSFont systemFontOfSize:pt weight:NSFontWeightRegular];
+}
+
+- (NSString*)formatItemAtIndex:(NSUInteger)index {
+    if (!_candidateView || index >= _candidateView.pageItems.count) {
+        return @"";
+    }
+    NSString* word = _candidateView.pageItems[index];
+    if (_candidateView.isAssociate) {
+        return [NSString stringWithFormat:@"S+%lu. %@", (unsigned long)(index + 1), word];
+    }
+    return [NSString stringWithFormat:@"%lu. %@", (unsigned long)(index + 1), word];
+}
+
+- (NSString*)formatFooter {
+    if (!_candidateView) {
+        return @"";
+    }
+    const NSUInteger curPage = (_candidateView.pageStart / 9) + 1;
+    const NSUInteger totalPages = (_candidateView.totalCount + 8) / 9;
+    if (_candidateView.isAssociate) {
+        return [NSString stringWithFormat:@"相關 %lu/%lu",
+                (unsigned long)curPage, (unsigned long)totalPages];
+    }
+    return [NSString stringWithFormat:@"%lu/%lu",
+            (unsigned long)curPage, (unsigned long)totalPages];
+}
+
+- (NSSize)computeLayout {
+    _itemRects.clear();
+    _footerRect = NSZeroRect;
+    _hoverIndex = -1;
+
+    if (!_candidateView || !_candidateView.active || _candidateView.pageItems.count == 0) {
+        return NSZeroSize;
+    }
+
+    NSFont* font = [self itemFont];
+    NSFont* fFont = [self footerFont];
+    NSDictionary* itemAttrs = @{ NSFontAttributeName: font };
+    NSDictionary* footerAttrs = @{ NSFontAttributeName: fFont };
+
+    const CGFloat lineH = std::ceil(font.ascender - font.descender + font.leading) + 8.0;
+    const NSUInteger count = _candidateView.pageItems.count;
+    std::vector<CGFloat> itemWidths(count, 48.0);
+    for (NSUInteger i = 0; i < count; ++i) {
+        NSString* text = [self formatItemAtIndex:i];
+        NSSize sz = [text sizeWithAttributes:itemAttrs];
+        itemWidths[i] = std::ceil(sz.width) + 14.0;
+    }
+
+    NSString* footerText = [self formatFooter];
+    const CGFloat footerW = std::ceil([footerText sizeWithAttributes:footerAttrs].width) + 12.0;
+
+    if (_orientation == zzhuyin::CandidateOrientation::Horizontal) {
+        CGFloat x = kPadX;
+        const CGFloat y = kPadY;
+        _itemRects.reserve(count);
+        for (NSUInteger i = 0; i < count; ++i) {
+            _itemRects.push_back(NSMakeRect(x, y, itemWidths[i], lineH));
+            x += itemWidths[i] + kItemGap;
+        }
+        _footerRect = NSMakeRect(x, y, footerW, lineH);
+        const CGFloat totalW = x + footerW + kPadX;
+        const CGFloat totalH = kPadY * 2.0 + lineH;
+        return NSMakeSize(totalW, totalH);
+    }
+
+    // Vertical orientation
+    CGFloat maxW = std::max(kMinWidth, footerW + kPadX * 2.0);
+    for (CGFloat w : itemWidths) {
+        maxW = std::max(maxW, w + kPadX * 2.0);
+    }
+
+    CGFloat y = kPadY;
+    _itemRects.reserve(count);
+    for (NSUInteger i = 0; i < count; ++i) {
+        _itemRects.push_back(NSMakeRect(4.0, y, maxW - 8.0, lineH));
+        y += lineH;
+    }
+    const CGFloat footerH = std::max(18.0, lineH - 4.0);
+    _footerRect = NSMakeRect(kPadX, y + 2.0, maxW - kPadX * 2.0, footerH);
+    return NSMakeSize(maxW, y + footerH + kPadY);
+}
+
+- (void)drawRect:(NSRect)dirtyRect {
+    (void)dirtyRect;
+    if (!_candidateView || !_candidateView.active) {
+        return;
+    }
+
+    NSRect bounds = self.bounds;
+    NSColor* bgCol       = _darkTheme ? RgbaColor(32, 32, 32)   : RgbaColor(252, 252, 252);
+    NSColor* borderCol   = _darkTheme ? RgbaColor(74, 74, 74)   : RgbaColor(200, 200, 200);
+    NSColor* selBgCol    = _darkTheme ? RgbaColor(15, 118, 110) : RgbaColor(0, 120, 215);
+    NSColor* hovBgCol    = _darkTheme ? RgbaColor(52, 52, 52)   : RgbaColor(229, 241, 251);
+    NSColor* textCol     = _darkTheme ? RgbaColor(240, 240, 240): RgbaColor(32, 32, 32);
+    NSColor* hovTextCol  = _darkTheme ? RgbaColor(255, 255, 255): RgbaColor(24, 24, 24);
+    NSColor* footerCol   = _darkTheme ? RgbaColor(165, 165, 165): RgbaColor(110, 110, 110);
+
+    NSBezierPath* bgPath = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(bounds, 0.5, 0.5)
+                                                           xRadius:kCornerRad
+                                                           yRadius:kCornerRad];
+    [bgCol setFill];
+    [bgPath fill];
+    [borderCol setStroke];
+    bgPath.lineWidth = 1.0;
+    [bgPath stroke];
+
+    NSFont* font = [self itemFont];
+    const NSUInteger localSel = (_candidateView.selectedIndex >= _candidateView.pageStart)
+                              ? (_candidateView.selectedIndex - _candidateView.pageStart)
+                              : 0;
+
+    for (NSUInteger i = 0; i < _candidateView.pageItems.count && i < _itemRects.size(); ++i) {
+        const NSRect itemRc = _itemRects[i];
+        const BOOL selected = _candidateView.hasSelection && (i == localSel);
+        const BOOL hovered = (!selected && static_cast<NSInteger>(i) == _hoverIndex);
+
+        NSColor* fg = textCol;
+        if (selected) {
+            NSBezierPath* pill = [NSBezierPath bezierPathWithRoundedRect:itemRc xRadius:4.0 yRadius:4.0];
+            [selBgCol setFill];
+            [pill fill];
+            fg = [NSColor whiteColor];
+        } else if (hovered) {
+            NSBezierPath* pill = [NSBezierPath bezierPathWithRoundedRect:itemRc xRadius:4.0 yRadius:4.0];
+            [hovBgCol setFill];
+            [pill fill];
+            fg = hovTextCol;
+        }
+
+        NSString* text = [self formatItemAtIndex:i];
+        NSDictionary* attrs = @{
+            NSFontAttributeName: font,
+            NSForegroundColorAttributeName: fg,
+        };
+        NSSize sz = [text sizeWithAttributes:attrs];
+        const CGFloat ty = itemRc.origin.y + std::floor((itemRc.size.height - sz.height) * 0.5);
+        [text drawAtPoint:NSMakePoint(itemRc.origin.x + 6.0, ty) withAttributes:attrs];
+    }
+
+    NSString* footerText = [self formatFooter];
+    if (footerText.length > 0 && !NSIsEmptyRect(_footerRect)) {
+        NSDictionary* fAttrs = @{
+            NSFontAttributeName: [self footerFont],
+            NSForegroundColorAttributeName: footerCol,
+        };
+        NSSize fsz = [footerText sizeWithAttributes:fAttrs];
+        const CGFloat fx = (_orientation == zzhuyin::CandidateOrientation::Vertical)
+            ? (NSMaxX(_footerRect) - fsz.width)
+            : (_footerRect.origin.x + 4.0);
+        const CGFloat fy = _footerRect.origin.y + std::floor((_footerRect.size.height - fsz.height) * 0.5);
+        [footerText drawAtPoint:NSMakePoint(fx, fy) withAttributes:fAttrs];
+    }
+}
+
+- (NSInteger)hitTestItemAtPoint:(NSPoint)pt {
+    for (size_t i = 0; i < _itemRects.size(); ++i) {
+        if (NSPointInRect(pt, _itemRects[i])) {
+            return static_cast<NSInteger>(i);
+        }
+    }
+    return -1;
+}
+
+- (void)mouseMoved:(NSEvent*)event {
+    NSPoint pt = [self convertPoint:event.locationInWindow fromView:nil];
+    const NSInteger hit = [self hitTestItemAtPoint:pt];
+    if (hit != _hoverIndex) {
+        _hoverIndex = hit;
+        [self setNeedsDisplay:YES];
+    }
+}
+
+- (void)mouseExited:(NSEvent*)event {
+    (void)event;
+    if (_hoverIndex != -1) {
+        _hoverIndex = -1;
+        [self setNeedsDisplay:YES];
+    }
+}
+
+- (void)mouseDown:(NSEvent*)event {
+    NSPoint pt = [self convertPoint:event.locationInWindow fromView:nil];
+    const NSInteger hit = [self hitTestItemAtPoint:pt];
+    if (hit >= 0 && self.onSelect) {
+        self.onSelect(static_cast<NSUInteger>(hit));
+    }
+}
+
+@end
+
+@implementation MacCandidatePanel {
+    ZZhuyinNonActivatingPanel* _panel;
+    ZZhuyinCandidateContentView* _contentView;
+    zzhuyin::CandidateOrientation _orientation;
+    NSInteger _fontSizePt;
+    BOOL _darkTheme;
+}
+
++ (instancetype)sharedPanel {
+    static MacCandidatePanel* s_instance = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        s_instance = [[MacCandidatePanel alloc] init];
+    });
+    return s_instance;
+}
+
+- (instancetype)init {
+    self = [super init];
+    if (self) {
+        _orientation = zzhuyin::CandidateOrientation::Vertical;
+        _fontSizePt = 12;
+        _darkTheme = NO;
+    }
+    return self;
+}
+
+- (void)ensurePanelCreated {
+    if (_panel) {
+        return;
+    }
+    NSWindowStyleMask style = NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel;
+    _panel = [[ZZhuyinNonActivatingPanel alloc] initWithContentRect:NSMakeRect(0, 0, 140, 100)
+                                                          styleMask:style
+                                                            backing:NSBackingStoreBuffered
+                                                              defer:NO];
+    _panel.backgroundColor = [NSColor clearColor];
+    _panel.opaque = NO;
+    _panel.hasShadow = YES;
+    _panel.hidesOnDeactivate = NO;
+    _panel.ignoresMouseEvents = NO;
+    _panel.level = NSPopUpMenuWindowLevel;
+    _panel.collectionBehavior =
+        NSWindowCollectionBehaviorCanJoinAllSpaces |
+        NSWindowCollectionBehaviorFullScreenAuxiliary |
+        NSWindowCollectionBehaviorIgnoresCycle;
+
+    _contentView = [[ZZhuyinCandidateContentView alloc] initWithFrame:NSMakeRect(0, 0, 140, 100)];
+    _contentView.orientation = _orientation;
+    _contentView.fontSizePt = _fontSizePt;
+    _contentView.darkTheme = _darkTheme;
+    __weak MacCandidatePanel* weakSelf = self;
+    _contentView.onSelect = ^(NSUInteger pageOffset) {
+        MacCandidatePanel* strongSelf = weakSelf;
+        if (strongSelf && strongSelf.onSelect) {
+            strongSelf.onSelect(pageOffset);
+        }
+    };
+    _panel.contentView = _contentView;
+}
+
+- (zzhuyin::CandidateOrientation)orientation {
+    return _orientation;
+}
+
+- (void)setOrientation:(zzhuyin::CandidateOrientation)orientation {
+    _orientation = orientation;
+    if (_contentView) {
+        _contentView.orientation = orientation;
+    }
+}
+
+- (NSInteger)fontSizePt {
+    return _fontSizePt;
+}
+
+- (void)setFontSizePt:(NSInteger)fontSizePt {
+    _fontSizePt = std::clamp<NSInteger>(fontSizePt, zzhuyin::UiConfig::kMinFontSizePt, zzhuyin::UiConfig::kMaxFontSizePt);
+    if (_contentView) {
+        _contentView.fontSizePt = _fontSizePt;
+    }
+}
+
+- (BOOL)darkTheme {
+    return _darkTheme;
+}
+
+- (void)setDarkTheme:(BOOL)darkTheme {
+    _darkTheme = darkTheme;
+    if (_contentView) {
+        _contentView.darkTheme = darkTheme;
+        if (_panel.isVisible) {
+            [_contentView setNeedsDisplay:YES];
+        }
+    }
+}
+
+- (void)updateWithView:(ZZhuyinBridgeCandidateView*)view
+             caretRect:(NSRect)caretRect
+           windowLevel:(NSInteger)windowLevel {
+    if (!view || !view.active || view.pageItems.count == 0) {
+        [self hide];
+        return;
+    }
+
+    [self ensurePanelCreated];
+    _contentView.candidateView = view;
+    _contentView.orientation = _orientation;
+    _contentView.fontSizePt = _fontSizePt;
+    _contentView.darkTheme = _darkTheme;
+
+    const NSSize panelSize = [_contentView computeLayout];
+    if (panelSize.width <= 0 || panelSize.height <= 0) {
+        [self hide];
+        return;
+    }
+
+    NSScreen* screen = ScreenForRect(caretRect);
+    NSRect visible = screen ? screen.visibleFrame : NSMakeRect(0, 0, 1440, 900);
+    NSRect frame = zzhuyin::macos::ComputeCandidateFrameNearCaret(caretRect, panelSize, visible);
+
+    const NSInteger targetLevel = std::max<NSInteger>(NSPopUpMenuWindowLevel, windowLevel + 1);
+    _panel.level = targetLevel;
+    [_panel setFrame:frame display:YES];
+    _contentView.frame = NSMakeRect(0, 0, frame.size.width, frame.size.height);
+    [_contentView setNeedsDisplay:YES];
+    [_panel orderFrontRegardless];
+}
+
+- (void)hide {
+    if (_panel) {
+        [_panel orderOut:nil];
+    }
+    if (_contentView) {
+        _contentView.candidateView = nil;
+    }
+}
+
+- (BOOL)isVisible {
+    return _panel != nil && _panel.isVisible;
+}
+
+@end

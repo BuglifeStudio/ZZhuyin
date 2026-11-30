@@ -119,6 +119,23 @@ cmake --build build-release-x86
 ctest --test-dir build-release-x86 --output-on-failure
 ```
 
+### 編譯與安裝 macOS Universal（Apple Silicon + Intel）
+
+需求：macOS 12+、Xcode Command Line Tools、CMake 3.20+、Python 3.10+。
+
+```bash
+# 一鍵建置 Universal (arm64 + x86_64)、執行測試並安裝至 ~/Library/Input Methods/ZZhuyin.app
+./scripts/macos_install_local.sh
+
+# 打包 Universal .pkg 與 .dmg 安裝檔（支援 --app-sign-identity / --pkg-sign-identity / --notarize-profile）
+./scripts/macos_package.sh --app build-macos-release/ZZhuyin.app --out-dir dist
+
+# 本機移除
+./scripts/macos_uninstall.sh
+```
+
+安裝後至 **系統設定 → 鍵盤 → 文字輸入 → 輸入法 → 編輯...** 加入 **「Z注音」** 即可使用（若未立即顯示，請重新登出並登入 macOS 一次）。
+
 ### 產生字表（`.zdict`）
 
 ```powershell
