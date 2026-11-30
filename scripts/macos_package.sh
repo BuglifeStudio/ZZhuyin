@@ -10,6 +10,7 @@ OUT_DIR="${ROOT_DIR}/dist"
 APP_SIGN_IDENTITY="-"
 PKG_SIGN_IDENTITY=""
 NOTARIZE_PROFILE=""
+BUILD_DMG=1
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -36,6 +37,10 @@ while [[ $# -gt 0 ]]; do
         --notarize-profile)
             NOTARIZE_PROFILE="$2"
             shift 2
+            ;;
+        --no-dmg)
+            BUILD_DMG=0
+            shift
             ;;
         -h|--help)
             cat <<EOF
@@ -143,11 +148,12 @@ else
         "${FINAL_PKG}"
 fi
 
-echo "==> Building disk image (${FINAL_DMG})..."
-DMG_ROOT="${STAGING_DIR}/dmg"
-mkdir -p "${DMG_ROOT}"
-cp "${FINAL_PKG}" "${DMG_ROOT}/"
-cat > "${DMG_ROOT}/README-macOS.txt" <<EOF
+if [[ ${BUILD_DMG} -eq 1 ]]; then
+    echo "==> Building disk image (${FINAL_DMG})..."
+    DMG_ROOT="${STAGING_DIR}/dmg"
+    mkdir -p "${DMG_ROOT}"
+    cp "${FINAL_PKG}" "${DMG_ROOT}/"
+    cat > "${DMG_ROOT}/README-macOS.txt" <<EOF
 Z注音 (ZZhuyin) v${VERSION} — macOS Universal (Apple Silicon + Intel)
 
 安裝方式：
@@ -161,21 +167,28 @@ Z注音 (ZZhuyin) v${VERSION} — macOS Universal (Apple Silicon + Intel)
 - 切換中／英文請直接使用 macOS 系統輸入法切換鍵（ABC ↔ Z注音）
 EOF
 
-rm -f "${FINAL_DMG}"
-hdiutil create \
-    -volname "ZZhuyin ${VERSION}" \
-    -srcfolder "${DMG_ROOT}" \
-    -ov \
-    -format UDZO \
-    "${FINAL_DMG}" >/dev/null
+    rm -f "${FINAL_DMG}"
+    hdiutil create \
+        -volname "ZZhuyin ${VERSION}" \
+        -srcfolder "${DMG_ROOT}" \
+        -ov \
+        -format UDZO \
+        "${FINAL_DMG}" >/dev/null
+fi
 
 if [[ -n "${NOTARIZE_PROFILE}" ]]; then
-    echo "==> Submitting .pkg and .dmg for Apple Notarization (profile: ${NOTARIZE_PROFILE})..."
+    echo "==> Submitting package for Apple Notarization (profile: ${NOTARIZE_PROFILE})..."
     xcrun notarytool submit "${FINAL_PKG}" --keychain-profile "${NOTARIZE_PROFILE}" --wait
     xcrun stapler staple "${FINAL_PKG}"
-    xcrun notarytool submit "${FINAL_DMG}" --keychain-profile "${NOTARIZE_PROFILE}" --wait
-    xcrun stapler staple "${FINAL_DMG}"
+    if [[ ${BUILD_DMG} -eq 1 ]]; then
+        xcrun notarytool submit "${FINAL_DMG}" --keychain-profile "${NOTARIZE_PROFILE}" --wait
+        xcrun stapler staple "${FINAL_DMG}"
+    fi
 fi
 
 echo "==> Packaging complete:"
-ls -lh "${FINAL_PKG}" "${FINAL_DMG}"
+if [[ ${BUILD_DMG} -eq 1 ]]; then
+    ls -lh "${FINAL_PKG}" "${FINAL_DMG}"
+else
+    ls -lh "${FINAL_PKG}"
+fi

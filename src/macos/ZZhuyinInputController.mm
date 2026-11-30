@@ -1,5 +1,6 @@
 #import "macos/ZZhuyinInputController.h"
 
+#import <ApplicationServices/ApplicationServices.h>
 #import <Carbon/Carbon.h>
 
 #import "macos/MacCandidatePanel.h"
@@ -9,10 +10,58 @@
 #import "macos/MacSettingsWindow.h"
 #import "macos/MacSymbolPanel.h"
 
+namespace {
+
+bool IsRestrictedToAsciiInputMode(NSString* mode) {
+    if (!mode || mode.length == 0) {
+        return false;
+    }
+    NSString* passwordMode = (__bridge NSString*)kTextServiceInputModePassword;
+    NSString* romanMode = (__bridge NSString*)kTextServiceInputModeRoman;
+    if ([mode isEqualToString:passwordMode] || [mode isEqualToString:romanMode]) {
+        return true;
+    }
+    return ([mode rangeOfString:@"Password" options:NSCaseInsensitiveSearch].location != NSNotFound) ||
+           ([mode rangeOfString:@"Roman" options:NSCaseInsensitiveSearch].location != NSNotFound);
+}
+
+bool IsFocusedElementSecureTextField() {
+    if (!AXIsProcessTrusted()) {
+        return false;
+    }
+    AXUIElementRef systemWide = AXUIElementCreateSystemWide();
+    if (!systemWide) {
+        return false;
+    }
+    CFTypeRef focusedObj = nullptr;
+    bool isSecure = false;
+    if (AXUIElementCopyAttributeValue(systemWide, kAXFocusedUIElementAttribute, &focusedObj) == kAXErrorSuccess &&
+        focusedObj != nullptr) {
+        AXUIElementRef focusedEl = static_cast<AXUIElementRef>(focusedObj);
+        CFTypeRef subroleObj = nullptr;
+        if (AXUIElementCopyAttributeValue(focusedEl, kAXSubroleAttribute, &subroleObj) == kAXErrorSuccess &&
+            subroleObj != nullptr) {
+            if (CFGetTypeID(subroleObj) == CFStringGetTypeID()) {
+                NSString* subrole = (__bridge NSString*)static_cast<CFStringRef>(subroleObj);
+                if ([subrole isEqualToString:(__bridge NSString*)kAXSecureTextFieldSubrole]) {
+                    isSecure = true;
+                }
+            }
+            CFRelease(subroleObj);
+        }
+        CFRelease(focusedObj);
+    }
+    CFRelease(systemWide);
+    return isSecure;
+}
+
+} // namespace
+
 @implementation ZZhuyinInputController {
     ZZhuyinEngineBridge* _engineBridge;
     ZZhuyinBridgeOutput* _lastOutput;
     BOOL _hadMarkedText;
+    BOOL _restrictedAsciiMode;
 }
 
 - (instancetype)initWithServer:(IMKServer*)server delegate:(id)delegate client:(id)inputClient {
@@ -44,11 +93,22 @@
     [self syncPanelsWithConfig:[_engineBridge persistedConfig]];
 }
 
+- (void)syncMenuBarInputModeForClient:(id)client simplified:(BOOL)simplified {
+    id targetClient = client ? client : [self client];
+    if ([targetClient respondsToSelector:@selector(selectInputMode:)]) {
+        NSString* modeId = simplified
+            ? @"com.buglife.inputmethod.ZZhuyin.Simplified"
+            : @"com.buglife.inputmethod.ZZhuyin.Zhuyin";
+        [targetClient selectInputMode:modeId];
+    }
+}
+
 - (void)onConfigDidChangeNotification:(NSNotification*)note {
     (void)note;
     const zzhuyin::PersistedConfig cfg = zzhuyin::macos::MacConfigStore::Load();
     [_engineBridge applyPersistedConfig:cfg];
     [self syncPanelsWithConfig:cfg];
+    [self syncMenuBarInputModeForClient:[self client] simplified:(cfg.engine.output_simplified ? YES : NO)];
 }
 
 - (ZZhuyinEngineBridge*)engineBridge {
@@ -123,13 +183,27 @@
     if ([client respondsToSelector:@selector(overrideKeyboardWithKeyboardNamed:)]) {
         [client overrideKeyboardWithKeyboardNamed:@"com.apple.keylayout.US"];
     }
+    [self syncMenuBarInputModeForClient:client simplified:(cfg.engine.output_simplified ? YES : NO)];
 }
 
 - (void)deactivateServer:(id)sender {
     id client = [self client] ? [self client] : sender;
+    _restrictedAsciiMode = NO;
     [self clearCompositionWithClient:client];
     [self hidePalettes];
     [super deactivateServer:sender];
+}
+
+- (void)setValue:(id)value forTag:(long)tag client:(id)sender {
+    [super setValue:value forTag:tag client:sender];
+    if (tag == kTextServiceInputModePropertyTag && [value isKindOfClass:[NSString class]]) {
+        const BOOL restricted = IsRestrictedToAsciiInputMode(static_cast<NSString*>(value)) ? YES : NO;
+        _restrictedAsciiMode = restricted;
+        if (restricted) {
+            id client = [self client] ? [self client] : sender;
+            [self clearCompositionWithClient:client];
+        }
+    }
 }
 
 - (void)commitComposition:(id)sender {
@@ -211,8 +285,8 @@
 
     id client = [self client] ? [self client] : sender;
 
-    // Never intercept keys while macOS Secure Event Input (e.g., password fields) is active.
-    if (IsSecureEventInputEnabled()) {
+    // Never intercept keys in password / Roman-restricted fields so raw ASCII/numbers pass through.
+    if (_restrictedAsciiMode || IsSecureEventInputEnabled() || IsFocusedElementSecureTextField()) {
         [self clearCompositionWithClient:client];
         return NO;
     }
@@ -308,27 +382,14 @@
 
     [menu addItem:[NSMenuItem separatorItem]];
 
-    NSMenuItem* scriptParent = [[NSMenuItem alloc] initWithTitle:@"輸出字種"
-                                                          action:nil
-                                                   keyEquivalent:@""];
-    NSMenu* scriptSubmenu = [[NSMenu alloc] initWithTitle:@"輸出字種"];
-
-    NSMenuItem* tradItem = [[NSMenuItem alloc] initWithTitle:@"繁體"
-                                                      action:@selector(setTraditionalOutput:)
-                                               keyEquivalent:@""];
-    tradItem.state = !isSimp ? NSControlStateValueOn : NSControlStateValueOff;
-    tradItem.image = zzhuyin::macos::RenderModeIcon(true, false, false);
-    [scriptSubmenu addItem:tradItem];
-
-    NSMenuItem* simpItem = [[NSMenuItem alloc] initWithTitle:@"簡體"
-                                                      action:@selector(setSimplifiedOutput:)
-                                               keyEquivalent:@""];
-    simpItem.state = isSimp ? NSControlStateValueOn : NSControlStateValueOff;
-    simpItem.image = zzhuyin::macos::RenderModeIcon(true, false, true);
-    [scriptSubmenu addItem:simpItem];
-
-    [menu setSubmenu:scriptSubmenu forItem:scriptParent];
-    [menu addItem:scriptParent];
+    // Use direct top-level menu item instead of a nested submenu because macOS TextInputMenuAgent
+    // does not reliably dispatch selectors inside nested submenus.
+    NSMenuItem* simplifiedItem = [[NSMenuItem alloc] initWithTitle:@"輸出簡體中文"
+                                                            action:@selector(toggleSimplifiedOutput:)
+                                                     keyEquivalent:@""];
+    simplifiedItem.state = isSimp ? NSControlStateValueOn : NSControlStateValueOff;
+    simplifiedItem.image = zzhuyin::macos::RenderModeIcon(true, false, isSimp);
+    [menu addItem:simplifiedItem];
 
     [menu addItem:[NSMenuItem separatorItem]];
 
@@ -360,22 +421,13 @@
     }
 }
 
-- (void)setTraditionalOutput:(id)sender {
+- (void)toggleSimplifiedOutput:(id)sender {
     (void)sender;
     zzhuyin::PersistedConfig cfg = [_engineBridge persistedConfig];
-    cfg.engine.output_simplified = false;
+    cfg.engine.output_simplified = !cfg.engine.output_simplified;
     [_engineBridge applyPersistedConfig:cfg];
     zzhuyin::macos::MacConfigStore::Save(cfg);
-    [[NSNotificationCenter defaultCenter] postNotificationName:ZZhuyinConfigDidChangeNotification
-                                                        object:nil];
-}
-
-- (void)setSimplifiedOutput:(id)sender {
-    (void)sender;
-    zzhuyin::PersistedConfig cfg = [_engineBridge persistedConfig];
-    cfg.engine.output_simplified = true;
-    [_engineBridge applyPersistedConfig:cfg];
-    zzhuyin::macos::MacConfigStore::Save(cfg);
+    [self syncMenuBarInputModeForClient:[self client] simplified:(cfg.engine.output_simplified ? YES : NO)];
     [[NSNotificationCenter defaultCenter] postNotificationName:ZZhuyinConfigDidChangeNotification
                                                         object:nil];
 }

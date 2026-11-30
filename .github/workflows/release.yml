@@ -209,14 +209,15 @@ jobs:
           ctest --test-dir build-macos-release --output-on-failure
           lipo -info build-macos-release/ZZhuyin.app/Contents/MacOS/ZZhuyin
 
-      - name: Package macOS Universal (.pkg + .dmg)
+      - name: Package macOS Universal (.pkg)
         shell: bash
         run: |
           chmod +x scripts/macos_package.sh installer/macos/postinstall
           ./scripts/macos_package.sh \
             --app build-macos-release/ZZhuyin.app \
             --version "${{ steps.ver.outputs.version }}" \
-            --out-dir dist
+            --out-dir dist \
+            --no-dmg
 
       - name: Upload macOS Universal Artifacts
         uses: actions/upload-artifact@v6
@@ -224,7 +225,6 @@ jobs:
           name: ZZhuyin-Installers-macOS-${{ steps.ver.outputs.version }}
           path: |
             dist/ZZhuyin-*-macOS-Universal.pkg
-            dist/ZZhuyin-*-macOS-Universal.dmg
 
   publish-release:
     needs: [build-installers, build-macos-universal]
@@ -254,5 +254,4 @@ jobs:
             dist/ZZhuyin-Setup-*-x86.exe
             dist/ZZhuyin-Setup-*-arm64.exe
             dist/ZZhuyin-*-macOS-Universal.pkg
-            dist/ZZhuyin-*-macOS-Universal.dmg
           generate_release_notes: true
