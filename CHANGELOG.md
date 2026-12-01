@@ -4,6 +4,21 @@
 
 ---
 
+## [0.3.0] - 2026-12-01
+
+### 新增與改進
+- **新增 Linux（IBus / GTK4，Wayland & X11）原生輸入法**：
+  - 共用純 C++20 核心引擎 `zzhuyin_core` 與跨平台 YAML 設定層 `zzhuyin_shared`，新增 Linux 橋接層（XKB / IBus 按鍵映射、UTF-16 ↔ UTF-8 含 Ext-B Surrogate Pairs 編解碼、XDG 路徑與字典優先序載入、原子化 `~/.config/zzhuyin/config.yaml` 儲存）。
+  - 實作 `ibus-engine-zzhuyin`（`IBusEngine` 子類別）：支援組字 Preedit 底線、9 字分頁 `IBusLookupTable`（直／橫排、滑鼠選字、聯想詞預設不反白第一項 `cursor_visible = FALSE`）、左右 Shift 短按切換中英、`Super` 系統快捷鍵放行、密碼欄位保護（`set_content_type`）、OpenCC（`t2s.json`）／ICU 繁簡轉換、選配 `libcanberra` 提示音與 `GFileMonitor` 即時熱重載設定。
+  - 整合桌面面板 `IBusPropList` 屬性選單（中／英、半／全形、繁／簡體、符號小鍵盤與開啟設定），並新增 [tools/make_linux_icons.py](tools/make_linux_icons.py) 產生 Freedesktop `hicolor` 向量 SVG 圖示（`ㄅ`／`简`／`英`）。
+  - 新增獨立 GTK4 四頁籤設定程式 `ibus-setup-zzhuyin`（一般／進階／鍵盤含 Cairo 即時 5 排注音預覽／設定檔 YAML 匯出入與字庫管理）與 47 鍵視覺符號小鍵盤 `ibus-zzhuyin-symbol-ui`（透過本地 Unix Socket IPC 回傳上字，並選配支援 `gtk4-layer-shell` Wayland Overlay）。
+- **Linux 多發行版打包與 CI/CD 自動化**：
+  - 新增 [CMakeLists.txt](CMakeLists.txt) Linux `install()` 與 CPack `.deb` / `.rpm` 設定、`installer/linux/`（`postinst`/`postrm`、`ibus-zzhuyin.spec`、`PKGBUILD`）與本機安裝／移除腳本（`scripts/linux_install_local.sh`、`scripts/linux_uninstall.sh`）。
+  - 擴充 [.github/workflows/release.yml](.github/workflows/release.yml) 新增 `build-linux-ibus-deb`（Ubuntu 24.04）與 `build-linux-ibus-rpm`（Fedora 41）並納入 GitHub Release 發佈產物。
+  - 新增 Linux 橋接、會話、面板屬性、IPC 與 UI 模型單元測試（`zzhuyin_core_tests` 擴充至 52 項測試）。
+
+---
+
 ## [0.2.0] - 2026-11-30
 
 ### 新增與改進

@@ -39,7 +39,7 @@ jobs:
             if ($cmake -match 'project\(ZZhuyin\s+VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)') {
               $version = $Matches[1]
             } else {
-              $version = "0.2.0"
+              $version = "0.3.0"
             }
           }
           echo "version=$version" >> $env:GITHUB_OUTPUT
@@ -187,7 +187,7 @@ jobs:
           fi
           if [[ -z "$version" ]]; then
             version="$(sed -nE 's/^project\(ZZhuyin[[:space:]]+VERSION[[:space:]]+([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CMakeLists.txt | head -n 1)"
-            version="${version:-0.2.0}"
+            version="${version:-0.3.0}"
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Building ZZhuyin macOS Universal version: $version"
@@ -226,8 +226,144 @@ jobs:
           path: |
             dist/ZZhuyin-*-macOS-Universal.pkg
 
+  build-linux-ibus-deb:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Determine version
+        id: ver
+        shell: bash
+        run: |
+          version="${{ github.event.inputs.version }}"
+          if [[ -z "$version" && "${{ github.ref_type }}" == "tag" ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          fi
+          if [[ -z "$version" ]]; then
+            version="$(sed -nE 's/^project\(ZZhuyin[[:space:]]+VERSION[[:space:]]+([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CMakeLists.txt | head -n 1)"
+            version="${version:-0.3.0}"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Building ZZhuyin Linux DEB version: $version"
+
+      - name: Install Linux IBus/GTK4 build dependencies
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            cmake \
+            ninja-build \
+            g++ \
+            pkg-config \
+            libibus-1.0-dev \
+            libgtk-4-dev \
+            libopencc-dev \
+            libcanberra-dev \
+            python3
+
+      - name: Build open-source zzhuyin.zdict (libchewing-data)
+        shell: bash
+        run: |
+          mkdir -p dist
+          python3 tools/build_zdict.py --fetch-chewing -o dist/zzhuyin.zdict
+
+      - name: Build, Test & Package .deb
+        shell: bash
+        run: |
+          chmod +x installer/linux/postinst installer/linux/postrm
+          cmake -S . -B build-linux-release -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DZZHUYIN_ZDICT_PATH="${PWD}/dist/zzhuyin.zdict"
+          cmake --build build-linux-release --parallel
+          ctest --test-dir build-linux-release --output-on-failure
+          cpack -G DEB \
+            -D CPACK_PACKAGE_VERSION="${{ steps.ver.outputs.version }}" \
+            --config build-linux-release/CPackConfig.cmake \
+            -B "${PWD}/dist"
+
+      - name: Upload Linux DEB Artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: ZZhuyin-Installers-Linux-DEB-${{ steps.ver.outputs.version }}
+          path: |
+            dist/ibus-zzhuyin_*.deb
+
+  build-linux-ibus-rpm:
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:41
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Determine version
+        id: ver
+        shell: bash
+        run: |
+          version="${{ github.event.inputs.version }}"
+          if [[ -z "$version" && "${{ github.ref_type }}" == "tag" ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          fi
+          if [[ -z "$version" ]]; then
+            version="$(sed -nE 's/^project\(ZZhuyin[[:space:]]+VERSION[[:space:]]+([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CMakeLists.txt | head -n 1)"
+            version="${version:-0.3.0}"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Building ZZhuyin Linux RPM version: $version"
+
+      - name: Install Fedora IBus/GTK4 build dependencies
+        shell: bash
+        run: |
+          dnf install -y \
+            cmake \
+            ninja-build \
+            gcc-c++ \
+            pkgconf-pkg-config \
+            ibus-devel \
+            gtk4-devel \
+            opencc-devel \
+            libcanberra-devel \
+            rpm-build \
+            python3
+
+      - name: Build open-source zzhuyin.zdict (libchewing-data)
+        shell: bash
+        run: |
+          mkdir -p dist
+          python3 tools/build_zdict.py --fetch-chewing -o dist/zzhuyin.zdict
+
+      - name: Build, Test & Package .rpm
+        shell: bash
+        run: |
+          chmod +x installer/linux/postinst installer/linux/postrm
+          cmake -S . -B build-linux-rpm -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DZZHUYIN_ZDICT_PATH="${PWD}/dist/zzhuyin.zdict"
+          cmake --build build-linux-rpm --parallel
+          ctest --test-dir build-linux-rpm --output-on-failure
+          cpack -G RPM \
+            -D CPACK_PACKAGE_VERSION="${{ steps.ver.outputs.version }}" \
+            --config build-linux-rpm/CPackConfig.cmake \
+            -B "${PWD}/dist"
+
+      - name: Upload Linux RPM Artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: ZZhuyin-Installers-Linux-RPM-${{ steps.ver.outputs.version }}
+          path: |
+            dist/ibus-zzhuyin-*.rpm
+
   publish-release:
-    needs: [build-installers, build-macos-universal]
+    needs: [build-installers, build-macos-universal, build-linux-ibus-deb, build-linux-ibus-rpm]
     if: inputs.publish_release == true
     runs-on: ubuntu-latest
 
@@ -244,6 +380,18 @@ jobs:
           name: ZZhuyin-Installers-macOS-${{ needs.build-macos-universal.outputs.version }}
           path: dist
 
+      - name: Download Linux DEB Installers
+        uses: actions/download-artifact@v6
+        with:
+          name: ZZhuyin-Installers-Linux-DEB-${{ needs.build-linux-ibus-deb.outputs.version }}
+          path: dist
+
+      - name: Download Linux RPM Installers
+        uses: actions/download-artifact@v6
+        with:
+          name: ZZhuyin-Installers-Linux-RPM-${{ needs.build-linux-ibus-rpm.outputs.version }}
+          path: dist
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
         with:
@@ -254,4 +402,6 @@ jobs:
             dist/ZZhuyin-Setup-*-x86.exe
             dist/ZZhuyin-Setup-*-arm64.exe
             dist/ZZhuyin-*-macOS-Universal.pkg
+            dist/ibus-zzhuyin_*.deb
+            dist/ibus-zzhuyin-*.rpm
           generate_release_notes: true

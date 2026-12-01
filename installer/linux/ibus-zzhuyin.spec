@@ -1,0 +1,79 @@
+Name:           ibus-zzhuyin
+Version:        0.3.0
+Release:        1%{?dist}
+Summary:        Traditional Windows 7 style Zhuyin (Bopomofo) input method for IBus
+
+License:        Apache-2.0 WITH Commons-Clause
+URL:            https://github.com/zack709/ZZhuyin
+Source0:        %{url}/archive/refs/tags/v%{version}.tar.gz
+
+BuildRequires:  cmake >= 3.20
+BuildRequires:  gcc-c++
+BuildRequires:  ninja-build
+BuildRequires:  python3
+BuildRequires:  pkgconfig(gio-2.0)
+BuildRequires:  pkgconfig(gio-unix-2.0)
+BuildRequires:  pkgconfig(glib-2.0)
+BuildRequires:  pkgconfig(gtk4)
+BuildRequires:  pkgconfig(ibus-1.0)
+BuildRequires:  pkgconfig(opencc)
+BuildRequires:  pkgconfig(libcanberra)
+
+Requires:       ibus
+Requires:       gtk4
+Requires:       opencc
+
+%description
+ZZhuyin reproduces the classic Windows 7 Traditional Zhuyin ("ㄅ半") typing
+experience on Linux IBus, featuring 4-slot out-of-order composition, static
+candidate ordering, 4 keyboard layouts (Standard, ETen, IBM, Gin-Yieh),
+associate phrases, Traditional/Simplified output, and a GTK4 setup utility.
+
+%prep
+%autosetup -n ZZhuyin-%{version}
+
+%build
+python3 tools/build_zdict.py --fetch-chewing -o zzhuyin.zdict
+%cmake -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DZZHUYIN_ZDICT_PATH="%{_builddir}/ZZhuyin-%{version}/zzhuyin.zdict"
+%cmake_build
+
+%check
+%ctest --output-on-failure
+
+%install
+%cmake_install
+
+%post
+if command -v ibus >/dev/null 2>&1; then
+    ibus write-cache --system >/dev/null 2>&1 || true
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f %{_datadir}/icons/hicolor >/dev/null 2>&1 || true
+fi
+
+%postun
+if command -v ibus >/dev/null 2>&1; then
+    ibus write-cache --system >/dev/null 2>&1 || true
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f %{_datadir}/icons/hicolor >/dev/null 2>&1 || true
+fi
+
+%files
+%license LICENSE
+%doc README.md
+%{_bindir}/ibus-setup-zzhuyin
+%{_libexecdir}/ibus-engine-zzhuyin
+%{_libexecdir}/ibus-zzhuyin-symbol-ui
+%{_datadir}/ibus/component/zzhuyin.xml
+%{_datadir}/zzhuyin/zzhuyin.zdict
+%{_datadir}/icons/hicolor/scalable/apps/zzhuyin.svg
+%{_datadir}/icons/hicolor/scalable/status/zzhuyin-trad.svg
+%{_datadir}/icons/hicolor/scalable/status/zzhuyin-simp.svg
+%{_datadir}/icons/hicolor/scalable/status/zzhuyin-en.svg
+
+%changelog
+* Tue Dec 01 2026 ZZhuyin Contributors <https://github.com/zack709/ZZhuyin> - 0.3.0-1
+- Initial Linux IBus release
