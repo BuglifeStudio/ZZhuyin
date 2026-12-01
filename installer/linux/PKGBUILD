@@ -1,0 +1,38 @@
+# Maintainer: ZZhuyin Contributors <https://github.com/zack709/ZZhuyin>
+pkgname=ibus-zzhuyin
+pkgver=0.3.0
+pkgrel=1
+pkgdesc="Traditional Windows 7 style Zhuyin (Bopomofo) input method for IBus"
+arch=('x86_64' 'aarch64')
+url="https://github.com/zack709/ZZhuyin"
+license=('LicenseRef-Apache-2.0-WITH-Commons-Clause')
+depends=('ibus' 'gtk4' 'opencc')
+optdepends=(
+    'libcanberra: warning beep support'
+    'gtk4-layer-shell: Wayland overlay support for 47-key symbol keyboard'
+)
+makedepends=('cmake' 'ninja' 'python' 'pkgconf')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/zack709/ZZhuyin/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+    cd "$srcdir/ZZhuyin-$pkgver"
+    python3 tools/build_zdict.py --fetch-chewing -o "$srcdir/zzhuyin.zdict"
+    cmake -B build -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DCMAKE_INSTALL_LIBEXECDIR=lib/ibus-zzhuyin \
+        -DZZHUYIN_ZDICT_PATH="$srcdir/zzhuyin.zdict"
+    cmake --build build --parallel
+}
+
+check() {
+    cd "$srcdir/ZZhuyin-$pkgver"
+    ctest --test-dir build --output-on-failure
+}
+
+package() {
+    cd "$srcdir/ZZhuyin-$pkgver"
+    DESTDIR="$pkgdir" cmake --install build
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

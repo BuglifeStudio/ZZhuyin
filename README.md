@@ -1,8 +1,8 @@
 # Z注音（ZZhuyin）
 
-在 **Windows 10 / 11（x64 / ARM64 / x86，TSF）** 與 **macOS 12+ Universal（Apple Silicon `arm64` + Intel `x86_64`，InputMethodKit）** 上復刻 **Windows 7 傳統注音（「ㄅ半」）** 手感與規則的繁體中文輸入法。
+在 **Windows 10 / 11（x64 / ARM64 / x86，TSF）**、**macOS 12+ Universal（Apple Silicon `arm64` + Intel `x86_64`，InputMethodKit）** 與 **Linux（Wayland & X11，IBus + GTK4）** 上復刻 **Windows 7 傳統注音（「ㄅ半」）** 手感與規則的繁體中文輸入法。
 
-本專案採 **純 C++20 核心邏輯層（`zzhuyin_core`）**、**跨平台設定與 YAML 序列化層（`zzhuyin_shared`）** 與 **各平台薄型原生外殼（Windows TSF COM / macOS InputMethodKit）** 分離設計，在雙平台提供一致、流暢且穩定的傳統單字注音體驗。
+本專案採 **純 C++20 核心邏輯層（`zzhuyin_core`）**、**跨平台設定與 YAML 序列化層（`zzhuyin_shared`）** 與 **各平台薄型原生外殼（Windows TSF COM / macOS InputMethodKit / Linux IBus + GTK4）** 分離設計，在三大桌面平台提供一致、流暢且穩定的傳統單字注音體驗。
 
 ---
 
@@ -21,13 +21,15 @@
 - **中／英文與繁／簡體切換**：
   - **Windows**：支援 `Ctrl + Space`、`Left Shift` 短按（`< 401 ms`）或點擊系統匣 `ㄅ`／`英` 圖示切換中／英文（與 Windows `GUID_COMPARTMENT_KEYBOARD_OPENCLOSE` 雙向同步）。
   - **macOS**：遵循 macOS 原生輸入法體驗，英文輸入直接透過系統快速鍵切換至內建 **ABC**（`Control + Space` 與所有 `Command` 快捷鍵完整交還系統）；點選選單列圖示即可快速切換 **「輸出簡體中文」**，並動態切換彩色 `ㄅ`（繁體）／`简`（簡體）圖示。
+  - **Linux（IBus）**：支援 `Ctrl + Space`、`Left Shift` 短按（`< 401 ms`）或透過桌面面板 `ㄅ`／`简`／`英` 屬性選單切換中／英文、全半形與繁／簡體輸出（`Super` 快捷鍵與密碼欄位自動放行）。
 - **全形標點符號小鍵盤與快捷鍵**：
-  - 支援 47 鍵全形標點符號螢幕小鍵盤（Windows：`Ctrl + Alt + ,`；macOS：`Control + Option + ,`，支援滑鼠點選或實體鍵盤對應按鍵，選完自動關閉），以及 13 組標點快捷鍵。
+  - 支援 47 鍵全形標點符號螢幕小鍵盤（Windows / Linux：`Ctrl + Alt + ,`；macOS：`Control + Option + ,`，支援滑鼠點選或實體鍵盤對應按鍵，選完自動關閉），以及 13 組標點快捷鍵。
 - **原生設定視窗、深淺主題與跨平台設定檔**：
   - **Windows**：對右下角系統匣 `ㄅ` 圖示按右鍵 → **「設定值」**（或於 Windows 設定 → 語言選項 → Z注音 → 鍵盤選項）開啟設定視窗，設定儲存於 `HKCU\Software\ZZhuyin`。
   - **macOS**：點選選單列 `ㄅ`／`简` 圖示 → **「Z注音 設定...」** 開啟原生四頁籤設定視窗（一般／進階／鍵盤／設定檔），設定儲存於 `NSUserDefaults`（`com.buglife.inputmethod.ZZhuyin`）。
-  - 支援 **跟隨系統（System）／淺色（Light）／深色（Dark）** 主題即時切換（macOS 預設跟隨系統深淺模式）、**繁體字／简体字** 輸出、**BIG5 / Unicode（Ext-A / Ext-B / HKSCS / CNS11643）** 字元集設定，並內建 **YAML 設定檔匯出／匯入**（Windows 與 macOS 設定檔完全互通）。
-  - **自訂字庫相容**：預設內建開源 `zzhuyin.zdict`，亦相容 Windows 7 傳統注音字庫（`IMTCPH.IMD` / `LCPTR.TBL` / `LCPHRASE.TBL`）；macOS 使用者可將自訂字庫放於 `~/Library/Application Support/ZZhuyin/` 目錄下優先載入。
+  - **Linux（IBus）**：點選面板屬性選單 **「Z注音 設定...」** 或執行 `ibus-setup-zzhuyin` 開啟 GTK4 四頁籤設定視窗，設定儲存於 `~/.config/zzhuyin/config.yaml` 並即時熱重載至引擎。
+  - 支援 **跟隨系統（System）／淺色（Light）／深色（Dark）** 主題即時切換（macOS 預設跟隨系統深淺模式；Linux 候選視窗外觀隨桌面 IBus 面板主題）、**繁體字／简体字** 輸出、**BIG5 / Unicode（Ext-A / Ext-B / HKSCS / CNS11643）** 字元集設定，並內建 **YAML 設定檔匯出／匯入**（Windows、macOS 與 Linux 設定檔完全互通）。
+  - **自訂字庫相容**：預設內建開源 `zzhuyin.zdict`，亦相容 Windows 7 傳統注音字庫（`IMTCPH.IMD` / `LCPTR.TBL` / `LCPHRASE.TBL`）；macOS 使用者可置於 `~/Library/Application Support/ZZhuyin/`、Linux 使用者可置於 `~/.local/share/zzhuyin/` 目錄下優先載入。
 
 ---
 
@@ -84,19 +86,47 @@ python tools/build_zdict.py --fetch-chewing -o build-release/zzhuyin.zdict
 ./scripts/macos_uninstall.sh
 ```
 
+### Linux（IBus，Wayland & X11）
+
+#### 方式一：下載發行版安裝套件（推薦）
+前往 [GitHub Releases](https://github.com/zack709/ZZhuyin/releases) 下載對應發行版套件：
+- **Ubuntu / Debian（`.deb`）**：
+  ```bash
+  sudo apt install ./ibus-zzhuyin_<版本>_<架構>.deb
+  ```
+- **Fedora（`.rpm`）**：
+  ```bash
+  sudo dnf install ./ibus-zzhuyin-<版本>*.rpm
+  ```
+- **Arch Linux（`PKGBUILD`）**：
+  使用 [installer/linux/PKGBUILD](installer/linux/PKGBUILD) 執行 `makepkg -si`。
+
+安裝完成後請執行 `ibus restart`（或重新登入桌面工作階段），接著至 **設定 → 鍵盤 → 輸入來源 → 加入「中文（台灣）→ Z注音 (ZZhuyin)」** 即可使用（KDE Plasma 請確認已設定為使用 IBus 輸入法框架）。
+
+#### 方式二：本機手動建置安裝（開發者）
+
+```bash
+# 一鍵建置、執行測試並安裝至 /usr/local（加上 --system 可安裝至 /usr）
+./scripts/linux_install_local.sh
+
+# 移除本機安裝（加上 --purge 可一併清除 ~/.config/zzhuyin 與 ~/.local/share/zzhuyin）
+./scripts/linux_uninstall.sh
+```
+
 ---
 
 ## 專案結構
 
 ```text
 ZZhuyin/
-├── CMakeLists.txt              # CMake 建置設定（Core、Shared、Tests、Windows TSF / macOS App）
+├── CMakeLists.txt              # CMake 建置設定（Core、Shared、Tests、Windows TSF / macOS App / Linux IBus）
 ├── .github/workflows/
-│   └── release.yml             # GitHub Actions 自動編譯 Windows (x64/arm64/x86) 與 macOS Universal 並發佈 Release
+│   └── release.yml             # GitHub Actions 自動編譯 Windows、macOS Universal 與 Linux (.deb / .rpm) 並發佈 Release
 ├── installer/
 │   ├── zzhuyin.iss             # Windows Inno Setup 安裝腳本（x64 / arm64 / x86）
-│   └── macos/
-│       └── postinstall         # macOS .pkg 安裝後自動註冊並啟用輸入法腳本
+│   ├── macos/
+│   │   └── postinstall         # macOS .pkg 安裝後自動註冊並啟用輸入法腳本
+│   └── linux/                  # Linux 套件腳本與設定（postinst/postrm、ibus-zzhuyin.spec、PKGBUILD）
 ├── src/
 │   ├── core/                   # zzhuyin_core（純標準 C++20，零平台／UI 相依）
 │   │   ├── types.h             # 16-bit 注音編碼、事件與設定結構
@@ -108,7 +138,7 @@ ZZhuyin/
 │   │   └── engine.*            # 核心輸入狀態機
 │   ├── shared/                 # zzhuyin_shared（跨平台設定結構與 YAML 匯出／匯入）
 │   │   ├── config.h            # ThemeMode / UiConfig / PersistedConfig
-│   │   └── config_yaml.cpp     # Windows 與 macOS 互通之 YAML 序列化器
+│   │   └── config_yaml.cpp     # Windows、macOS 與 Linux 互通之 YAML 序列化器
 │   ├── tsf/                    # zzhuyin_tsf.dll（Windows TSF COM 外殼）
 │   │   ├── dll_main.cpp        # COM 工廠與 RegSvr32 註冊
 │   │   ├── text_service.*      # ITfTextInputProcessorEx / KeyEventSink / CompartmentSink / FnConfigure
@@ -129,16 +159,34 @@ ZZhuyin/
 │       ├── MacConfigStore.*    # NSUserDefaults 持久化與系統主題解析
 │       ├── MacModeIcon.*       # AppKit 向量狀態圖示繪製
 │       └── Info.plist.in       # InputMethodKit / TIS 宣告設定
-├── tests/                      # 核心、YAML、按鍵映射、macOS Bridge 與 TSF COM 測試
+│   └── linux/                  # Linux IBus 引擎與 GTK4 UI
+│       ├── main.cpp            # ibus-engine-zzhuyin 進入點（--ibus）
+│       ├── ZZhuyinIBusEngine.* # IBusEngine 子類別、LookupTable、PropList、GFileMonitor、IPC
+│       ├── LinuxKeyMap.*       # XKB / IBus keyval 至核心按鍵映射
+│       ├── LinuxUtf8.*         # UTF-16 <-> UTF-8 無損編解碼（含 Surrogate Pairs）
+│       ├── LinuxPaths.*        # XDG Config/Data 與系統字典路徑解析
+│       ├── LinuxConfigStore.*  # YAML 原子讀寫持久化
+│       ├── LinuxTextConverter.*# OpenCC / ICU 繁簡轉換
+│       ├── LinuxEngineSession.*# 無 GUI 核心會話封裝
+│       ├── LinuxPanelState.*   # 面板屬性狀態計算與動作處理
+│       ├── LinuxIpc.*          # 本地 Unix Socket IPC 協定與用戶端
+│       ├── LinuxUiModels.*     # 5 排鍵盤預覽與 47 鍵符號佈局模型
+│       ├── zzhuyin.xml.in      # IBus component 描述檔範本
+│       ├── setup/main.cpp      # ibus-setup-zzhuyin（GTK4 四頁籤設定程式 + Cairo 預覽）
+│       └── symbol_ui/main.cpp  # ibus-zzhuyin-symbol-ui（GTK4 47 鍵視覺符號小鍵盤）
+├── tests/                      # 核心、YAML、按鍵映射、macOS Bridge、Linux 橋接與 TSF COM 測試
 ├── tools/
 │   ├── build_zdict.py          # .zdict 字表編譯打包工具（支援 libchewing-data 與 TSV）
-│   └── make_macos_icons.py     # macOS .icns 與 HiDPI 彩色選單列圖示（ㄅ / 简）產生腳本
+│   ├── make_macos_icons.py     # macOS .icns 與 HiDPI 彩色選單列圖示（ㄅ / 简）產生腳本
+│   └── make_linux_icons.py     # Linux Freedesktop hicolor SVG/PNG 圖示產生腳本
 └── scripts/
     ├── install.ps1             # Windows 本機開發用安裝腳本
     ├── uninstall.ps1           # Windows 本機開發用移除腳本
     ├── macos_install_local.sh  # macOS 本機一鍵編譯、測試與安裝腳本
     ├── macos_package.sh        # macOS Universal .pkg 打包腳本
-    └── macos_uninstall.sh      # macOS 移除腳本（支援使用者與系統目錄）
+    ├── macos_uninstall.sh      # macOS 移除腳本（支援使用者與系統目錄）
+    ├── linux_install_local.sh  # Linux 本機一鍵編譯、測試與安裝腳本
+    └── linux_uninstall.sh      # Linux 移除腳本（支援 --system 與 --purge）
 ```
 
 ---
@@ -192,6 +240,28 @@ ctest --test-dir build-release-x86 --output-on-failure
 
 # 移除本機安裝
 ./scripts/macos_uninstall.sh
+```
+
+### Linux（IBus）
+
+#### 環境需求
+- GCC 11+ / Clang 14+（C++20）、CMake 3.20+、Ninja、pkg-config、Python 3.10+
+- 開發套件：`libibus-1.0-dev`、`libgtk-4-dev`、`libopencc-dev`（Ubuntu/Debian）或 `ibus-devel`、`gtk4-devel`、`opencc-devel`（Fedora）
+- 選配：`libcanberra-dev`（提示音）、`libgtk4-layer-shell-dev`（Wayland wlroots 置頂符號鍵盤）
+
+#### 編譯、測試與打包
+
+```bash
+# 產生開源字表
+python3 tools/build_zdict.py --fetch-chewing -o dist/zzhuyin.zdict
+
+# 編譯與執行測試
+cmake -B build-linux-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+cmake --build build-linux-release --parallel
+ctest --test-dir build-linux-release --output-on-failure
+
+# 打包 .deb 或 .rpm
+cpack -G DEB --config build-linux-release/CPackConfig.cmake -B dist
 ```
 
 ### 產生字表（`.zdict`）

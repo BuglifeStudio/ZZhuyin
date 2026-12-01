@@ -9,7 +9,7 @@ if(CMAKE_HOST_APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     endif()
 endif()
 
-project(ZZhuyin VERSION 0.2.0 LANGUAGES CXX)
+project(ZZhuyin VERSION 0.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -44,6 +44,241 @@ if(MSVC)
     target_compile_options(zzhuyin_shared PRIVATE /W4 /utf-8 /permissive-)
 else()
     target_compile_options(zzhuyin_shared PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+add_library(zzhuyin_linux_common STATIC
+    src/linux/LinuxKeyMap.cpp
+    src/linux/LinuxUtf8.cpp
+    src/linux/LinuxPaths.cpp
+    src/linux/LinuxConfigStore.cpp
+    src/linux/LinuxTextConverter.cpp
+    src/linux/LinuxEngineSession.cpp
+    src/linux/LinuxPanelState.cpp
+    src/linux/LinuxIpc.cpp
+    src/linux/LinuxUiModels.cpp
+)
+
+target_link_libraries(zzhuyin_linux_common PUBLIC zzhuyin_core zzhuyin_shared)
+
+if(MSVC)
+    target_compile_options(zzhuyin_linux_common PRIVATE /W4 /utf-8 /permissive-)
+else()
+    target_compile_options(zzhuyin_linux_common PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+if(UNIX AND NOT APPLE)
+    include(GNUInstallDirs)
+
+    option(ZZHUYIN_BUILD_IBUS "Build Linux IBus engine" ON)
+    option(ZZHUYIN_BUILD_GTK_UI "Build Linux GTK4 setup & symbol UI" ON)
+    option(ZZHUYIN_USE_OPENCC "Use OpenCC for Traditional-to-Simplified conversion on Linux" ON)
+
+    target_compile_definitions(zzhuyin_linux_common PUBLIC
+        ZZHUYIN_LINUX_DATADIR="${CMAKE_INSTALL_FULL_DATADIR}"
+    )
+
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(Python3_FOUND)
+        set(ZZHUYIN_LINUX_ICONS_DIR "${CMAKE_CURRENT_BINARY_DIR}/linux_icons")
+        set(ZZHUYIN_LINUX_ICON_STAMP "${ZZHUYIN_LINUX_ICONS_DIR}/hicolor/scalable/apps/zzhuyin.svg")
+        add_custom_command(
+            OUTPUT "${ZZHUYIN_LINUX_ICON_STAMP}"
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/make_linux_icons.py"
+                --ico "${CMAKE_CURRENT_SOURCE_DIR}/src/tsf/zzhuyin.ico"
+                --out-dir "${ZZHUYIN_LINUX_ICONS_DIR}"
+            DEPENDS
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/make_linux_icons.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/src/tsf/zzhuyin.ico"
+            COMMENT "Generating Linux Freedesktop hicolor icons"
+            VERBATIM
+        )
+        add_custom_target(zzhuyin_linux_icons ALL DEPENDS "${ZZHUYIN_LINUX_ICON_STAMP}")
+    endif()
+
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(IBUS QUIET ibus-1.0 glib-2.0 gio-2.0 gio-unix-2.0)
+        pkg_check_modules(GTK4 QUIET gtk4)
+        pkg_check_modules(GTK4_LAYER_SHELL QUIET gtk4-layer-shell-0)
+        pkg_check_modules(OPENCC QUIET opencc)
+        pkg_check_modules(ICU QUIET icu-i18n icu-uc)
+        pkg_check_modules(CANBERRA QUIET libcanberra)
+        message(STATUS "Linux deps probe: ibus-1.0=${IBUS_FOUND}, gtk4=${GTK4_FOUND}, gtk4-layer-shell=${GTK4_LAYER_SHELL_FOUND}, opencc=${OPENCC_FOUND}, icu=${ICU_FOUND}, libcanberra=${CANBERRA_FOUND}")
+
+        if(ZZHUYIN_USE_OPENCC AND OPENCC_FOUND)
+            target_compile_definitions(zzhuyin_linux_common PRIVATE ZZHUYIN_HAS_OPENCC=1)
+            target_include_directories(zzhuyin_linux_common PRIVATE ${OPENCC_INCLUDE_DIRS})
+            target_link_directories(zzhuyin_linux_common PUBLIC ${OPENCC_LIBRARY_DIRS})
+            target_link_libraries(zzhuyin_linux_common PUBLIC ${OPENCC_LIBRARIES})
+        elseif(ICU_FOUND)
+            target_compile_definitions(zzhuyin_linux_common PRIVATE ZZHUYIN_HAS_ICU=1)
+            target_include_directories(zzhuyin_linux_common PRIVATE ${ICU_INCLUDE_DIRS})
+            target_link_directories(zzhuyin_linux_common PUBLIC ${ICU_LIBRARY_DIRS})
+            target_link_libraries(zzhuyin_linux_common PUBLIC ${ICU_LIBRARIES})
+        endif()
+
+        if(ZZHUYIN_BUILD_IBUS)
+            if(IBUS_FOUND)
+                set(ZZHUYIN_IBUS_ENGINE_EXEC "${CMAKE_INSTALL_FULL_LIBEXECDIR}/ibus-engine-zzhuyin")
+                set(ZZHUYIN_IBUS_SETUP_EXEC "${CMAKE_INSTALL_FULL_BINDIR}/ibus-setup-zzhuyin")
+                set(ZZHUYIN_IBUS_SYMBOL_UI_EXEC "${CMAKE_INSTALL_FULL_LIBEXECDIR}/ibus-zzhuyin-symbol-ui")
+                set(ZZHUYIN_IBUS_ICON "zzhuyin")
+
+                configure_file(
+                    "${CMAKE_CURRENT_SOURCE_DIR}/src/linux/zzhuyin.xml.in"
+                    "${CMAKE_CURRENT_BINARY_DIR}/zzhuyin.xml"
+                    @ONLY
+                )
+
+                add_executable(ibus-engine-zzhuyin
+                    src/linux/main.cpp
+                    src/linux/ZZhuyinIBusEngine.cpp
+                )
+                target_compile_definitions(ibus-engine-zzhuyin PRIVATE
+                    ZZHUYIN_VERSION_STRING="${PROJECT_VERSION}"
+                    ZZHUYIN_IBUS_SETUP_EXEC="${ZZHUYIN_IBUS_SETUP_EXEC}"
+                    ZZHUYIN_IBUS_SYMBOL_UI_EXEC="${ZZHUYIN_IBUS_SYMBOL_UI_EXEC}"
+                )
+                target_include_directories(ibus-engine-zzhuyin PRIVATE
+                    ${IBUS_INCLUDE_DIRS}
+                )
+                target_link_directories(ibus-engine-zzhuyin PRIVATE
+                    ${IBUS_LIBRARY_DIRS}
+                )
+                target_link_libraries(ibus-engine-zzhuyin PRIVATE
+                    zzhuyin_linux_common
+                    ${IBUS_LIBRARIES}
+                )
+                if(CANBERRA_FOUND)
+                    target_compile_definitions(ibus-engine-zzhuyin PRIVATE ZZHUYIN_HAS_CANBERRA=1)
+                    target_include_directories(ibus-engine-zzhuyin PRIVATE ${CANBERRA_INCLUDE_DIRS})
+                    target_link_directories(ibus-engine-zzhuyin PRIVATE ${CANBERRA_LIBRARY_DIRS})
+                    target_link_libraries(ibus-engine-zzhuyin PRIVATE ${CANBERRA_LIBRARIES})
+                endif()
+                target_compile_options(ibus-engine-zzhuyin PRIVATE -Wall -Wextra)
+            else()
+                message(STATUS "ibus-1.0 not found; skipping ibus-engine-zzhuyin target.")
+            endif()
+        endif()
+
+        if(ZZHUYIN_BUILD_GTK_UI)
+            if(GTK4_FOUND)
+                add_executable(ibus-setup-zzhuyin
+                    src/linux/setup/main.cpp
+                )
+                target_include_directories(ibus-setup-zzhuyin PRIVATE
+                    ${GTK4_INCLUDE_DIRS}
+                )
+                target_link_directories(ibus-setup-zzhuyin PRIVATE
+                    ${GTK4_LIBRARY_DIRS}
+                )
+                target_link_libraries(ibus-setup-zzhuyin PRIVATE
+                    zzhuyin_linux_common
+                    ${GTK4_LIBRARIES}
+                )
+                target_compile_options(ibus-setup-zzhuyin PRIVATE -Wall -Wextra)
+
+                add_executable(ibus-zzhuyin-symbol-ui
+                    src/linux/symbol_ui/main.cpp
+                )
+                target_include_directories(ibus-zzhuyin-symbol-ui PRIVATE
+                    ${GTK4_INCLUDE_DIRS}
+                )
+                target_link_directories(ibus-zzhuyin-symbol-ui PRIVATE
+                    ${GTK4_LIBRARY_DIRS}
+                )
+                target_link_libraries(ibus-zzhuyin-symbol-ui PRIVATE
+                    zzhuyin_linux_common
+                    ${GTK4_LIBRARIES}
+                )
+                if(GTK4_LAYER_SHELL_FOUND)
+                    target_compile_definitions(ibus-zzhuyin-symbol-ui PRIVATE ZZHUYIN_HAS_GTK4_LAYER_SHELL=1)
+                    target_include_directories(ibus-zzhuyin-symbol-ui PRIVATE ${GTK4_LAYER_SHELL_INCLUDE_DIRS})
+                    target_link_directories(ibus-zzhuyin-symbol-ui PRIVATE ${GTK4_LAYER_SHELL_LIBRARY_DIRS})
+                    target_link_libraries(ibus-zzhuyin-symbol-ui PRIVATE ${GTK4_LAYER_SHELL_LIBRARIES})
+                endif()
+                target_compile_options(ibus-zzhuyin-symbol-ui PRIVATE -Wall -Wextra)
+            else()
+                message(STATUS "gtk4 not found; skipping ibus-setup-zzhuyin and ibus-zzhuyin-symbol-ui targets.")
+            endif()
+        endif()
+    endif()
+
+    set(ZZHUYIN_ZDICT_PATH "" CACHE FILEPATH "Optional path to zzhuyin.zdict to install for Linux IBus")
+    if(NOT ZZHUYIN_ZDICT_PATH AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/dist/zzhuyin.zdict")
+        set(ZZHUYIN_ZDICT_PATH "${CMAKE_CURRENT_SOURCE_DIR}/dist/zzhuyin.zdict")
+    endif()
+
+    if(TARGET ibus-engine-zzhuyin)
+        install(TARGETS ibus-engine-zzhuyin
+            RUNTIME DESTINATION "${CMAKE_INSTALL_LIBEXECDIR}"
+        )
+        install(FILES "${CMAKE_CURRENT_BINARY_DIR}/zzhuyin.xml"
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/ibus/component"
+        )
+    endif()
+
+    if(TARGET ibus-setup-zzhuyin)
+        install(TARGETS ibus-setup-zzhuyin
+            RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+        )
+    endif()
+
+    if(TARGET ibus-zzhuyin-symbol-ui)
+        install(TARGETS ibus-zzhuyin-symbol-ui
+            RUNTIME DESTINATION "${CMAKE_INSTALL_LIBEXECDIR}"
+        )
+    endif()
+
+    if(Python3_FOUND)
+        install(DIRECTORY "${ZZHUYIN_LINUX_ICONS_DIR}/hicolor"
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/icons"
+        )
+    endif()
+
+    if(ZZHUYIN_ZDICT_PATH AND EXISTS "${ZZHUYIN_ZDICT_PATH}")
+        install(FILES "${ZZHUYIN_ZDICT_PATH}"
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/zzhuyin"
+            RENAME "zzhuyin.zdict"
+        )
+    else()
+        message(STATUS "ZZHUYIN_ZDICT_PATH not provided; Linux package will look for dictionary in ~/.local/share/zzhuyin/ or /usr/share/zzhuyin/.")
+    endif()
+
+    set(CPACK_PACKAGE_NAME "ibus-zzhuyin")
+    set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+    set(CPACK_PACKAGE_VENDOR "ZZhuyin Contributors")
+    set(CPACK_PACKAGE_CONTACT "https://github.com/zack709/ZZhuyin")
+    set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Traditional Windows 7 style Zhuyin (Bopomofo) input method for IBus")
+    set(CPACK_PACKAGING_INSTALL_PREFIX "/usr")
+
+    set(CPACK_DEBIAN_PACKAGE_NAME "ibus-zzhuyin")
+    set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+    set(CPACK_DEBIAN_PACKAGE_DEPENDS "ibus")
+    set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
+    set(CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA
+        "${CMAKE_CURRENT_SOURCE_DIR}/installer/linux/postinst;${CMAKE_CURRENT_SOURCE_DIR}/installer/linux/postrm"
+    )
+
+    set(CPACK_RPM_PACKAGE_NAME "ibus-zzhuyin")
+    set(CPACK_RPM_FILE_NAME RPM-DEFAULT)
+    set(CPACK_RPM_PACKAGE_LICENSE "Apache-2.0 WITH Commons-Clause")
+    set(CPACK_RPM_PACKAGE_GROUP "System Environment/Libraries")
+    set(CPACK_RPM_PACKAGE_REQUIRES "ibus")
+    set(CPACK_RPM_POST_INSTALL_SCRIPT_FILE "${CMAKE_CURRENT_SOURCE_DIR}/installer/linux/postinst")
+    set(CPACK_RPM_POST_UNINSTALL_SCRIPT_FILE "${CMAKE_CURRENT_SOURCE_DIR}/installer/linux/postrm")
+    set(CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION
+        "/usr/share/ibus"
+        "/usr/share/ibus/component"
+        "/usr/share/icons"
+        "/usr/share/icons/hicolor"
+        "/usr/share/icons/hicolor/scalable"
+        "/usr/share/icons/hicolor/scalable/apps"
+        "/usr/share/icons/hicolor/scalable/status"
+    )
+
+    include(CPack)
 endif()
 
 if(APPLE)
@@ -203,6 +438,12 @@ add_executable(zzhuyin_tests
     tests/test_engine_e2e.cpp
     tests/test_config_yaml.cpp
     tests/test_mac_keymap.cpp
+    tests/test_linux_keymap.cpp
+    tests/test_linux_utf8.cpp
+    tests/test_linux_paths_config.cpp
+    tests/test_linux_engine_session.cpp
+    tests/test_linux_panel_ipc.cpp
+    tests/test_linux_ui_models.cpp
 )
 
 target_compile_definitions(zzhuyin_tests PRIVATE
@@ -211,14 +452,14 @@ target_compile_definitions(zzhuyin_tests PRIVATE
 
 if(APPLE)
     target_sources(zzhuyin_tests PRIVATE tests/test_macos_bridge.mm)
-    target_link_libraries(zzhuyin_tests PRIVATE zzhuyin_macos_bridge)
+    target_link_libraries(zzhuyin_tests PRIVATE zzhuyin_macos_bridge zzhuyin_linux_common)
     set_source_files_properties(
         tests/test_macos_bridge.mm
         PROPERTIES COMPILE_OPTIONS "-fobjc-arc"
     )
 else()
     target_sources(zzhuyin_tests PRIVATE src/macos/MacKeyMap.cpp)
-    target_link_libraries(zzhuyin_tests PRIVATE zzhuyin_core zzhuyin_shared)
+    target_link_libraries(zzhuyin_tests PRIVATE zzhuyin_core zzhuyin_shared zzhuyin_linux_common)
 endif()
 
 if(MSVC)
