@@ -1,8 +1,8 @@
 # Z注音（ZZhuyin）
 
-在 **Windows 10 / 11（x64 / ARM64 / x86）** 上以 **TSF（Text Services Framework）** 復刻 **Windows 7 傳統注音（「ㄅ半」）** 手感與規則的繁體中文輸入法。
+在 **Windows 10 / 11（x64 / ARM64 / x86，TSF）** 與 **macOS 12+ Universal（Apple Silicon `arm64` + Intel `x86_64`，InputMethodKit）** 上復刻 **Windows 7 傳統注音（「ㄅ半」）** 手感與規則的繁體中文輸入法。
 
-本專案採 **純 C++20 核心邏輯層**（零 Win32 / UI 相依）與 **薄型 TSF COM 外殼層** 分離設計，提供流暢穩定的傳統單字注音體驗。
+本專案採 **純 C++20 核心邏輯層（`zzhuyin_core`）**、**跨平台設定與 YAML 序列化層（`zzhuyin_shared`）** 與 **各平台薄型原生外殼（Windows TSF COM / macOS InputMethodKit）** 分離設計，在雙平台提供一致、流暢且穩定的傳統單字注音體驗。
 
 ---
 
@@ -17,19 +17,25 @@
 - **四種內建鍵盤配置**：支援 **標準大千**、**倚天（ETen）**、**IBM**、**精業（Gin-Yieh）**，並於設定畫面提供即時 5 排注音鍵盤預覽圖。
 - **經典 9 字分頁與相關字詞（聯想詞）**：
   - `1`～`9` 選字、`Space` / `PageDown` 循環翻頁、`PageUp` 不循環、`↑` / `↓` 首尾循環、`Esc` / `Backspace` 取消選字。
-  - 啟用相關字詞時採 `Shift + 1`～`9` 或滑鼠點選，預設不自動預選第一項（未選取時按 `Enter` / `Backspace` 直接關閉聯想窗並放行按鍵），裸按 `1`～`9` 自動關閉聯想窗並開始新組字，不干擾大千鍵盤連續輸入。
-- **完整快捷鍵與全形符號小鍵盤**：
-  - 支援 **`Ctrl + Space`**、**`Left Shift` 短按（`< 401 ms`）** 或點擊系統匣 `ㄅ`／`英` 圖示切換中／英文（與 Windows `GUID_COMPARTMENT_KEYBOARD_OPENCLOSE` 雙向同步）。
-  - 支援 **`Ctrl + Alt + ,`** 開啟 47 鍵全形標點符號螢幕小鍵盤（支援滑鼠點選或實體鍵盤對應按鍵，選完自動關閉），以及 13 組 `Ctrl` / `Ctrl + Alt` 標點快捷鍵。
-- **內嵌設定視窗與深淺主題**：
-  - 對右下角系統匣 `ㄅ` 圖示按右鍵 → **「設定值」**（或於 Windows 設定 → 語言選項 → Z注音 → 鍵盤選項）即可開啟三頁籤設定畫面（一般／進階／鍵盤）。
-  - 支援 **Dark / Light Theme** 即時切換（同步套用於設定視窗、字元集子視窗、候選字窗與符號小鍵盤）、**繁體字／简体字** 輸出字種切換、以及 **BIG5 / Unicode（Ext-A / Ext-B / HKSCS / CNS11643）** 字元集設定，設定自動儲存於 `HKCU\Software\ZZhuyin`。
+  - 啟用相關字詞時採 `Shift + 1`～`9` 或滑鼠點選，預設不自動預選第一項；未選取時按下其他按鍵（如 `Backspace`、`Enter`、`Command` 等）會自動關閉聯想視窗並放行按鍵，裸按 `1`～`9` 則自動關閉聯想窗並開始新組字，不干擾大千鍵盤連續輸入。
+- **中／英文與繁／簡體切換**：
+  - **Windows**：支援 `Ctrl + Space`、`Left Shift` 短按（`< 401 ms`）或點擊系統匣 `ㄅ`／`英` 圖示切換中／英文（與 Windows `GUID_COMPARTMENT_KEYBOARD_OPENCLOSE` 雙向同步）。
+  - **macOS**：遵循 macOS 原生輸入法體驗，英文輸入直接透過系統快速鍵切換至內建 **ABC**（`Control + Space` 與所有 `Command` 快捷鍵完整交還系統）；點選選單列圖示即可快速切換 **「輸出簡體中文」**，並動態切換彩色 `ㄅ`（繁體）／`简`（簡體）圖示。
+- **全形標點符號小鍵盤與快捷鍵**：
+  - 支援 47 鍵全形標點符號螢幕小鍵盤（Windows：`Ctrl + Alt + ,`；macOS：`Control + Option + ,`，支援滑鼠點選或實體鍵盤對應按鍵，選完自動關閉），以及 13 組標點快捷鍵。
+- **原生設定視窗、深淺主題與跨平台設定檔**：
+  - **Windows**：對右下角系統匣 `ㄅ` 圖示按右鍵 → **「設定值」**（或於 Windows 設定 → 語言選項 → Z注音 → 鍵盤選項）開啟設定視窗，設定儲存於 `HKCU\Software\ZZhuyin`。
+  - **macOS**：點選選單列 `ㄅ`／`简` 圖示 → **「Z注音 設定...」** 開啟原生四頁籤設定視窗（一般／進階／鍵盤／設定檔），設定儲存於 `NSUserDefaults`（`com.buglife.inputmethod.ZZhuyin`）。
+  - 支援 **跟隨系統（System）／淺色（Light）／深色（Dark）** 主題即時切換（macOS 預設跟隨系統深淺模式）、**繁體字／简体字** 輸出、**BIG5 / Unicode（Ext-A / Ext-B / HKSCS / CNS11643）** 字元集設定，並內建 **YAML 設定檔匯出／匯入**（Windows 與 macOS 設定檔完全互通）。
+  - **自訂字庫相容**：預設內建開源 `zzhuyin.zdict`，亦相容 Windows 7 傳統注音字庫（`IMTCPH.IMD` / `LCPTR.TBL` / `LCPHRASE.TBL`）；macOS 使用者可將自訂字庫放於 `~/Library/Application Support/ZZhuyin/` 目錄下優先載入。
 
 ---
 
 ## 安裝與移除
 
-### 方式一：下載安裝檔（推薦）
+### Windows
+
+#### 方式一：下載安裝檔（推薦）
 前往 [GitHub Releases](https://github.com/zack709/ZZhuyin/releases) 依系統架構下載對應的安裝程式：
 - 64 位元 Windows（x64）：`ZZhuyin-Setup-<版本>-x64.exe`
 - Windows on ARM（ARM64）：`ZZhuyin-Setup-<版本>-arm64.exe`
@@ -38,7 +44,7 @@
 執行安裝程式後即可透過 `Win + Space` 切換至 **「Z注音」**。
 需要移除時，請直接至 **Windows 設定 → 應用程式 → 已安裝的應用程式** 尋找 **「Z注音」** 並點選「解除安裝」。
 
-### 方式二：本機手動建置安裝（開發者）
+#### 方式二：本機手動建置安裝（開發者）
 以 **系統管理員身分** 開啟 PowerShell：
 
 ```powershell
@@ -52,53 +58,102 @@ python tools/build_zdict.py --fetch-chewing -o build-release/zzhuyin.zdict
 .\scripts\uninstall.ps1
 ```
 
+### macOS（Apple Silicon + Intel Universal）
+
+#### 方式一：下載 `.pkg` 安裝檔（推薦）
+前往 [GitHub Releases](https://github.com/zack709/ZZhuyin/releases) 下載：
+- macOS 12+ Universal（Apple Silicon / Intel 通用）：`ZZhuyin-<版本>-macOS-Universal.pkg`
+
+雙擊 `.pkg` 即可安裝至 `/Library/Input Methods/ZZhuyin.app` 並自動完成輸入法註冊與啟用（若 macOS Gatekeeper 提示未驗證開發者，請對 `.pkg` 按右鍵 → **「打開」** 執行）。
+若未立即出現於選單列，請至 **系統設定 → 鍵盤 → 文字輸入 → 輸入法 → 編輯...** 加入 **「Z注音」**，或重新登出並登入 macOS 一次。
+
+需要移除時，可執行本專案移除腳本，或手動刪除 `/Library/Input Methods/ZZhuyin.app` 後重新登出登入：
+
+```bash
+# 移除系統安裝版本（加上 --purge 可一併清除個人偏好設定）
+./scripts/macos_uninstall.sh --system
+```
+
+#### 方式二：本機手動建置安裝（開發者）
+
+```bash
+# 一鍵建置 Universal (arm64 + x86_64)、執行測試並安裝至 ~/Library/Input Methods/ZZhuyin.app
+./scripts/macos_install_local.sh
+
+# 移除本機使用者安裝版本
+./scripts/macos_uninstall.sh
+```
+
 ---
 
 ## 專案結構
 
 ```text
 ZZhuyin/
-├── CMakeLists.txt              # CMake 建置設定（Core、Tests、TSF DLL）
+├── CMakeLists.txt              # CMake 建置設定（Core、Shared、Tests、Windows TSF / macOS App）
 ├── .github/workflows/
-│   └── release.yml             # GitHub Actions 自動編譯 x64/arm64/x86 安裝檔與發佈 Release
+│   └── release.yml             # GitHub Actions 自動編譯 Windows (x64/arm64/x86) 與 macOS Universal 並發佈 Release
 ├── installer/
-│   └── zzhuyin.iss             # Inno Setup 安裝腳本（支援獨立產出 x64、arm64 與 x86）
+│   ├── zzhuyin.iss             # Windows Inno Setup 安裝腳本（x64 / arm64 / x86）
+│   └── macos/
+│       └── postinstall         # macOS .pkg 安裝後自動註冊並啟用輸入法腳本
 ├── src/
-│   ├── core/                   # zzhuyin_core（純標準 C++20，零 Windows 相依）
+│   ├── core/                   # zzhuyin_core（純標準 C++20，零平台／UI 相依）
 │   │   ├── types.h             # 16-bit 注音編碼、事件與設定結構
 │   │   ├── key_mapper.*        # 4 種鍵盤配置、標點快捷鍵與 47 鍵符號表
 │   │   ├── composer.*          # 4-Slot 亂序組字與覆蓋
 │   │   ├── candidate.*         # 9 字分頁與邊界循環邏輯
 │   │   ├── zdict.*             # .zdict (ZZDICT01) 字典讀取器
+│   │   ├── imechlex_dict.*     # Windows 7 IMTCPH.IMD / LCPTR.TBL 相容讀取器
 │   │   └── engine.*            # 核心輸入狀態機
-│   └── tsf/                    # zzhuyin_tsf.dll（Windows TSF COM 外殼）
-│       ├── dll_main.cpp        # COM 工廠與 RegSvr32 註冊
-│       ├── text_service.*      # ITfTextInputProcessorEx / KeyEventSink / CompartmentSink / FnConfigure
-│       ├── candidate_wnd.*     # 高 DPI 雙緩衝浮動候選視窗（直／橫排、深淺主題）
-│       ├── symbol_wnd.*        # Ctrl+Alt+, 全形標點符號螢幕小鍵盤（深淺主題）
-│       ├── settings_dlg.*      # 內嵌三頁籤設定視窗（一般／進階／鍵盤、深淺主題）
-│       ├── lang_bar.*          # 系統匣ㄅ／英圖示與右鍵「設定值」選單
-│       ├── display_attr.*      # 組字虛線底線屬性
-│       └── config_reg.*        # Registry 設定持久化
-├── tests/                      # 單元測試與 TSF COM 煙霧測試
+│   ├── shared/                 # zzhuyin_shared（跨平台設定結構與 YAML 匯出／匯入）
+│   │   ├── config.h            # ThemeMode / UiConfig / PersistedConfig
+│   │   └── config_yaml.cpp     # Windows 與 macOS 互通之 YAML 序列化器
+│   ├── tsf/                    # zzhuyin_tsf.dll（Windows TSF COM 外殼）
+│   │   ├── dll_main.cpp        # COM 工廠與 RegSvr32 註冊
+│   │   ├── text_service.*      # ITfTextInputProcessorEx / KeyEventSink / CompartmentSink / FnConfigure
+│   │   ├── candidate_wnd.*     # 高 DPI 雙緩衝浮動候選視窗（直／橫排、深淺主題）
+│   │   ├── symbol_wnd.*        # Ctrl+Alt+, 全形標點符號螢幕小鍵盤（深淺主題）
+│   │   ├── settings_dlg.*      # 內嵌設定視窗（一般／進階／鍵盤／設定檔、深淺主題）
+│   │   ├── lang_bar.*          # 系統匣ㄅ／英圖示與右鍵「設定值」選單
+│   │   ├── display_attr.*      # 組字虛線底線屬性
+│   │   └── config_reg.*        # Registry 設定持久化
+│   └── macos/                  # ZZhuyin.app（macOS InputMethodKit 原生外殼）
+│       ├── main.mm             # IMKServer 進入點與 --register / --register-and-enable
+│       ├── ZZhuyinInputController.* # IMKInputController（事件處理、選單、繁簡圖示切換）
+│       ├── MacBridge.*         # UTF-16 橋接、NSEvent 轉譯、CFStringTransform 繁轉簡、字庫載入
+│       ├── MacKeyMap.*         # Carbon kVK_* 至核心按鍵映射
+│       ├── MacCandidatePanel.* # 非搶焦浮動候選視窗（Retina 多螢幕定位、深淺／跟隨系統主題）
+│       ├── MacSymbolPanel.*    # Control+Option+, 全形標點符號螢幕小鍵盤
+│       ├── MacSettingsWindow.* # 原生四頁籤設定視窗（一般／進階／鍵盤／設定檔）
+│       ├── MacConfigStore.*    # NSUserDefaults 持久化與系統主題解析
+│       ├── MacModeIcon.*       # AppKit 向量狀態圖示繪製
+│       └── Info.plist.in       # InputMethodKit / TIS 宣告設定
+├── tests/                      # 核心、YAML、按鍵映射、macOS Bridge 與 TSF COM 測試
 ├── tools/
-│   └── build_zdict.py          # .zdict 字表編譯打包工具（支援 libchewing-data 與 TSV）
+│   ├── build_zdict.py          # .zdict 字表編譯打包工具（支援 libchewing-data 與 TSV）
+│   └── make_macos_icons.py     # macOS .icns 與 HiDPI 彩色選單列圖示（ㄅ / 简）產生腳本
 └── scripts/
-    ├── install.ps1             # 本機開發用安裝腳本
-    └── uninstall.ps1           # 本機開發用移除腳本
+    ├── install.ps1             # Windows 本機開發用安裝腳本
+    ├── uninstall.ps1           # Windows 本機開發用移除腳本
+    ├── macos_install_local.sh  # macOS 本機一鍵編譯、測試與安裝腳本
+    ├── macos_package.sh        # macOS Universal .pkg 打包腳本
+    └── macos_uninstall.sh      # macOS 移除腳本（支援使用者與系統目錄）
 ```
 
 ---
 
 ## 建置與測試
 
-### 環境需求
+### Windows（x64 / ARM64 / x86）
+
+#### 環境需求
 - Windows 10 / 11
 - Visual Studio 2022（或 Visual Studio Build Tools 2022，含 MSVC C++20、CMake、Ninja、Windows SDK）
 - Python 3.10+（打包字表用）
 - Inno Setup 6（選配，於本機打包 `.exe` 安裝檔用）
 
-### 編譯 Release x64、ARM64 與 x86
+#### 編譯與測試
 
 ```bat
 :: 建置 x64 Release 並執行測試
@@ -119,32 +174,35 @@ cmake --build build-release-x86
 ctest --test-dir build-release-x86 --output-on-failure
 ```
 
-### 編譯與安裝 macOS Universal（Apple Silicon + Intel）
+### macOS Universal（Apple Silicon + Intel）
 
-需求：macOS 12+、Xcode Command Line Tools、CMake 3.20+、Python 3.10+。
+#### 環境需求
+- macOS 12+
+- Xcode Command Line Tools（Clang C++20 / Objective-C++）
+- CMake 3.20+、Python 3.10+（選配安裝 `Pillow` 以產生最佳品質圖示）
+
+#### 編譯、測試與打包
 
 ```bash
 # 一鍵建置 Universal (arm64 + x86_64)、執行測試並安裝至 ~/Library/Input Methods/ZZhuyin.app
 ./scripts/macos_install_local.sh
 
-# 打包 Universal .pkg 與 .dmg 安裝檔（支援 --app-sign-identity / --pkg-sign-identity / --notarize-profile）
-./scripts/macos_package.sh --app build-macos-release/ZZhuyin.app --out-dir dist
+# 打包 Universal .pkg 安裝檔（支援 --app-sign-identity / --pkg-sign-identity / --notarize-profile）
+./scripts/macos_package.sh --app build-macos-release/ZZhuyin.app --out-dir dist --no-dmg
 
-# 本機移除
+# 移除本機安裝
 ./scripts/macos_uninstall.sh
 ```
 
-安裝後至 **系統設定 → 鍵盤 → 文字輸入 → 輸入法 → 編輯...** 加入 **「Z注音」** 即可使用（若未立即顯示，請重新登出並登入 macOS 一次）。
-
 ### 產生字表（`.zdict`）
 
-```powershell
+```bash
 # 自動下載開源 libchewing-data 並打包為 zzhuyin.zdict
-python tools/build_zdict.py --fetch-chewing -o build-release/zzhuyin.zdict
+python3 tools/build_zdict.py --fetch-chewing -o build-release/zzhuyin.zdict
 
 # 或從自訂 UTF-8 TSV 純文字字表編譯
 # TSV 格式：<注音音節>\t<單一漢字>[\t<旗標hex，預設0x02 Big5>]
-python tools/build_zdict.py --from-text words.tsv --assoc-text assoc.tsv -o build-release/zzhuyin.zdict
+python3 tools/build_zdict.py --from-text words.tsv --assoc-text assoc.tsv -o build-release/zzhuyin.zdict
 ```
 
 ---
