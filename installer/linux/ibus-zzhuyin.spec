@@ -1,5 +1,5 @@
 Name:           ibus-zzhuyin
-Version:        0.3.0
+Version:        0.3.1
 Release:        1%{?dist}
 Summary:        Traditional Windows 7 style Zhuyin (Bopomofo) input method for IBus
 
@@ -75,5 +75,8 @@ fi
 %{_datadir}/icons/hicolor/scalable/status/zzhuyin-en.svg
 
 %changelog
+* Thu Dec 03 2026 ZZhuyin Contributors <https://github.com/zack709/ZZhuyin> - 0.3.1-1
+- Add Ctrl+Shift punctuation shortcuts and Windows static MSVC runtime linkage
+
 * Tue Dec 01 2026 ZZhuyin Contributors <https://github.com/zack709/ZZhuyin> - 0.3.0-1
 - Initial Linux IBus release

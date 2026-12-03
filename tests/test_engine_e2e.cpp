@@ -330,6 +330,27 @@ TEST(T8_3_PunctuationShortcutsAndDirectFullWidth) {
     auto o_excl = engine.ProcessKey(MakeCharKey('!', '1', zzhuyin::mod::kShift));
     EXPECT_TRUE(o_excl.handled);
     EXPECT_EQ(o_excl.commit_text, u"！");
+
+    const uint16_t ctrl_shift = static_cast<uint16_t>(zzhuyin::mod::kControl | zzhuyin::mod::kShift);
+    auto o_cs_colon = engine.ProcessKey(MakeVkKey(zzhuyin::vk::kOem1, ctrl_shift));
+    EXPECT_TRUE(o_cs_colon.handled);
+    EXPECT_EQ(o_cs_colon.commit_text, u"：");
+
+    auto o_cs_quest = engine.ProcessKey(MakeVkKey(zzhuyin::vk::kOem2, ctrl_shift));
+    EXPECT_TRUE(o_cs_quest.handled);
+    EXPECT_EQ(o_cs_quest.commit_text, u"？");
+
+    auto o_cs_excl = engine.ProcessKey(MakeVkKey('1', ctrl_shift));
+    EXPECT_TRUE(o_cs_excl.handled);
+    EXPECT_EQ(o_cs_excl.commit_text, u"！");
+
+    auto o_cs_lbrace = engine.ProcessKey(MakeVkKey(zzhuyin::vk::kOem4, ctrl_shift));
+    EXPECT_TRUE(o_cs_lbrace.handled);
+    EXPECT_EQ(o_cs_lbrace.commit_text, u"｛");
+
+    auto o_cs_rbrace = engine.ProcessKey(MakeVkKey(zzhuyin::vk::kOem6, ctrl_shift));
+    EXPECT_TRUE(o_cs_rbrace.handled);
+    EXPECT_EQ(o_cs_rbrace.commit_text, u"｝");
 }
 
 TEST(T9_1_MultiKeyboardLayouts) {

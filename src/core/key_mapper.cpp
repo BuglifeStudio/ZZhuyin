@@ -104,6 +104,17 @@ std::optional<char16_t> KeyMapper::MapPunctuationShortcut(uint16_t vk_code, uint
         }
     }
 
+    if (ctrl_alt_shift == static_cast<uint16_t>(mod::kControl | mod::kShift)) {
+        switch (vk_code) {
+            case '1':       return u'！'; // U+FF01 (Ctrl+Shift+!)
+            case vk::kOem1: return u'：'; // U+FF1A (Ctrl+Shift+:)
+            case vk::kOem2: return u'？'; // U+FF1F (Ctrl+Shift+?)
+            case vk::kOem4: return u'｛'; // U+FF5B (Ctrl+Shift+{)
+            case vk::kOem6: return u'｝'; // U+FF5D (Ctrl+Shift+})
+            default:        return std::nullopt;
+        }
+    }
+
     if (ctrl_alt_shift == static_cast<uint16_t>(mod::kControl | mod::kAlt)) {
         switch (vk_code) {
             case '1':       return u'！'; // U+FF01
