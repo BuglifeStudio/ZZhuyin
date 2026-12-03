@@ -24,7 +24,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Determine version
         id: ver
@@ -160,7 +160,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload Installer Artifacts
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: ZZhuyin-Installers-Windows-${{ steps.ver.outputs.version }}
           path: |
@@ -175,7 +175,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Determine version
         id: ver
@@ -220,7 +220,7 @@ jobs:
             --no-dmg
 
       - name: Upload macOS Universal Artifacts
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: ZZhuyin-Installers-macOS-${{ steps.ver.outputs.version }}
           path: |
@@ -233,7 +233,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Determine version
         id: ver
@@ -287,7 +287,7 @@ jobs:
             -B "${PWD}/dist"
 
       - name: Upload Linux DEB Artifacts
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: ZZhuyin-Installers-Linux-DEB-${{ steps.ver.outputs.version }}
           path: |
@@ -302,7 +302,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Determine version
         id: ver
@@ -356,7 +356,7 @@ jobs:
             -B "${PWD}/dist"
 
       - name: Upload Linux RPM Artifacts
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: ZZhuyin-Installers-Linux-RPM-${{ steps.ver.outputs.version }}
           path: |
@@ -369,25 +369,25 @@ jobs:
 
     steps:
       - name: Download Windows Installers
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: ZZhuyin-Installers-Windows-${{ needs.build-installers.outputs.version }}
           path: dist
 
       - name: Download macOS Universal Installers
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: ZZhuyin-Installers-macOS-${{ needs.build-macos-universal.outputs.version }}
           path: dist
 
       - name: Download Linux DEB Installers
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: ZZhuyin-Installers-Linux-DEB-${{ needs.build-linux-ibus-deb.outputs.version }}
           path: dist
 
       - name: Download Linux RPM Installers
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: ZZhuyin-Installers-Linux-RPM-${{ needs.build-linux-ibus-rpm.outputs.version }}
           path: dist
