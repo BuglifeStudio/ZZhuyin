@@ -5,7 +5,7 @@
 #include <iostream>
 
 #ifndef ZZHUYIN_VERSION_STRING
-#define ZZHUYIN_VERSION_STRING "0.3.0"
+#define ZZHUYIN_VERSION_STRING "0.3.1"
 #endif
 
 namespace {

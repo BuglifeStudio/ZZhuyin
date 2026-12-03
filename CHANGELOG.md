@@ -4,6 +4,23 @@
 
 ---
 
+## [0.3.1] - 2026-12-03
+
+### 新增與改進
+- **新增 5 組 `Ctrl + Shift` 全形標點快捷鍵**（[src/core/key_mapper.cpp](src/core/key_mapper.cpp)，Windows / macOS / Linux 全平台同步支援）：
+  - `Ctrl + Shift + :` → `：`（`U+FF1A`）
+  - `Ctrl + Shift + ?` → `？`（`U+FF1F`）
+  - `Ctrl + Shift + !` → `！`（`U+FF01`）
+  - `Ctrl + Shift + {` → `｛`（`U+FF5B`）
+  - `Ctrl + Shift + }` → `｝`（`U+FF5D`）
+
+### 問題修正
+- **修正部分 Windows 環境安裝後找不到 Z注音 鍵盤的問題**：
+  - 於 [CMakeLists.txt](CMakeLists.txt) 改採靜態連結 MSVC Runtime（`/MT`），消除 `zzhuyin_tsf.dll` 對目標電腦 `MSVCP140.dll` / `VCRUNTIME140.dll` 的外部相依，避免缺少對應 VC++ 可轉散發套件時 `regsvr32` 靜默載入失敗。
+  - 強化 [installer/zzhuyin.iss](installer/zzhuyin.iss)：在 `x64` 安裝時依序註冊 `x86` 與主 64 位元 TSF DLL、驗證 `regsvr32` 回傳碼與 `HKLM\SOFTWARE\Microsoft\CTF\TIP\...` 註冊表鍵存在（失敗時明確彈出錯誤提示），並優先將輸入法掛入 `zh-Hant*` / `zh-TW` 語言設定。
+
+---
+
 ## [0.3.0] - 2026-12-01
 
 ### 新增與改進

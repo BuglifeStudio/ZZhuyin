@@ -20,7 +20,7 @@ public:
     // uppercase English letters as direct English output, not Bopomofo).
     static std::optional<BopomofoKey> MapBopomofo(KeyboardLayout layout, char16_t unicode_char);
 
-    // Maps built-in Ctrl+ / Ctrl+Alt+ punctuation shortcuts (13 combinations).
+    // Maps built-in Ctrl+ / Ctrl+Shift+ / Ctrl+Alt+ punctuation shortcuts.
     static std::optional<char16_t> MapPunctuationShortcut(uint16_t vk_code, uint16_t modifiers);
 
     // Maps non-Bopomofo ASCII punctuation to full-width Chinese punctuation (Phase 3 §5.3).

@@ -9,7 +9,13 @@ if(CMAKE_HOST_APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     endif()
 endif()
 
-project(ZZhuyin VERSION 0.3.0 LANGUAGES CXX)
+project(ZZhuyin VERSION 0.3.1 LANGUAGES CXX)
+
+if(MSVC)
+    # Statically link MSVC runtime (/MT in Release, /MTd in Debug) so zzhuyin_tsf.dll
+    # has zero external dependency on MSVCP140.dll / VCRUNTIME140.dll across all Windows PCs.
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
