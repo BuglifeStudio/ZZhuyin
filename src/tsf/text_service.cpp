@@ -411,6 +411,14 @@ bool TextService::InitKeyEventSink() {
             client_id_, kGuidPreservedKeyToggleNative, &pk,
             kDesc, static_cast<ULONG>(wcslen(kDesc)));
 
+        TF_PRESERVEDKEY pk_full{};
+        pk_full.uVKey = VK_SPACE;
+        pk_full.uModifiers = TF_MOD_SHIFT;
+        constexpr wchar_t kFullDesc[] = L"Toggle Full/Half Shape";
+        ks_mgr->PreserveKey(
+            client_id_, kGuidPreservedKeyToggleFullShape, &pk_full,
+            kFullDesc, static_cast<ULONG>(wcslen(kFullDesc)));
+
         TF_PRESERVEDKEY pk_sym{};
         pk_sym.uVKey = VK_OEM_COMMA;
         pk_sym.uModifiers = TF_MOD_CONTROL | TF_MOD_ALT;
@@ -494,6 +502,11 @@ void TextService::UninitKeyEventSink() {
             pk.uVKey = VK_SPACE;
             pk.uModifiers = TF_MOD_CONTROL;
             ks_mgr->UnpreserveKey(kGuidPreservedKeyToggleNative, &pk);
+
+            TF_PRESERVEDKEY pk_full{};
+            pk_full.uVKey = VK_SPACE;
+            pk_full.uModifiers = TF_MOD_SHIFT;
+            ks_mgr->UnpreserveKey(kGuidPreservedKeyToggleFullShape, &pk_full);
 
             TF_PRESERVEDKEY pk_sym{};
             pk_sym.uVKey = VK_OEM_COMMA;
@@ -956,6 +969,17 @@ STDMETHODIMP TextService::OnPreservedKey(
             TerminateComposition(ctx);
         }
         SyncOpenCloseCompartment();
+        if (lang_bar_btn_) {
+            lang_bar_btn_->NotifyUpdate();
+        }
+        *pfEaten = TRUE;
+    } else if (IsEqualGUID(rguid, kGuidPreservedKeyToggleFullShape) && engine_) {
+        engine_->SetFullShapeMode(!engine_->IsFullShapeMode());
+        engine_->Reset();
+        candidate_wnd_.Hide();
+        if (ITfContext* ctx = pic ? pic : active_context_) {
+            TerminateComposition(ctx);
+        }
         if (lang_bar_btn_) {
             lang_bar_btn_->NotifyUpdate();
         }

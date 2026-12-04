@@ -427,6 +427,22 @@ EngineOutput ZhuyinEngine::ProcessKey(const KeyEvent& ev) {
         return out;
     }
 
+    // Priority 1a-3: Shift + Space toggles Full-Shape / Half-Shape mode
+    if (ev.vk_code == vk::kSpace && ctrl_alt_shift == mod::kShift) {
+        if (candidates_.IsActive() && !candidates_.IsAssociate()) {
+            if (auto sel = candidates_.SelectCurrent()) {
+                out.commit_text += *sel;
+            }
+        }
+        full_shape_ = !full_shape_;
+        composer_.Clear();
+        candidates_.Close();
+        out.handled = true;
+        out.mode_changed = true;
+        PopulateViewState(out);
+        return out;
+    }
+
     // English mode
     if (!native_mode_) {
         const bool has_ctrl_alt = (ev.modifiers & (mod::kControl | mod::kAlt)) != 0;
