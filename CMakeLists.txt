@@ -427,6 +427,7 @@ if(WIN32)
         _UNICODE
         WIN32_LEAN_AND_MEAN
         NOMINMAX
+        ZZHUYIN_VERSION_STRING="${PROJECT_VERSION}"
     )
     if(MSVC)
         target_compile_options(zzhuyin_tsf PRIVATE /W4 /utf-8 /permissive-)
