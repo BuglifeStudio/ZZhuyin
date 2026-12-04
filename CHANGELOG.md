@@ -17,6 +17,8 @@
   - 於工作列狀態圖示右鍵選單新增 **`全形模式 (Shift+Space)`** 勾選切換項目。
 - **新增 `Shift + Space` 全形／半形切換快捷鍵**：
   - 於核心引擎 [src/core/engine.cpp](src/core/engine.cpp) 與 Windows TSF（[src/tsf/guids.h](src/tsf/guids.h)、[src/tsf/text_service.cpp](src/tsf/text_service.cpp)）支援以 `Shift + Space` 即時切換全形／半形（中、英文模式皆適用，且不誤觸單按 Shift 切換中英）。
+- **新增「關於」設定分頁**：
+  - 於「Z注音 設定」視窗（[src/tsf/settings_dlg.cpp](src/tsf/settings_dlg.cpp)、[CMakeLists.txt](CMakeLists.txt)）新增「關於」分頁，顯示品牌圖示、目前版本號、版權宣告（`Copyright © 2026 zack709 / Buglife Corporation`）與 `Apache License 2.0 + Commons Clause v1.0` 授權說明，並支援淺色／深色主題。
 
 ---
 

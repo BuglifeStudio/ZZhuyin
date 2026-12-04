@@ -3,9 +3,16 @@
 #include "core/key_mapper.h"
 #include "core/types.h"
 #include "tsf/lang_bar.h"
+#include "tsf/resource.h"
 
 #include <commctrl.h>
 #include <commdlg.h>
+
+#ifndef ZZHUYIN_VERSION_STRING
+#define ZZHUYIN_VERSION_STRING "0.3.2"
+#endif
+#define ZZHUYIN_WIDEN_IMPL(x) L##x
+#define ZZHUYIN_WIDEN(x) ZZHUYIN_WIDEN_IMPL(x)
 
 #include <algorithm>
 #include <atomic>
@@ -179,7 +186,9 @@ struct SettingsApp {
     HINSTANCE hInst = nullptr;
     HWND hwnd = nullptr;
     HFONT font = nullptr;
+    HFONT title_font = nullptr;
     HFONT kbd_font = nullptr;
+    HICON about_icon = nullptr;
     UINT dpi = 96;
 
     HBRUSH win_brush = nullptr;
@@ -218,6 +227,8 @@ struct SettingsApp {
     std::vector<HWND> tab3_ctrls;
     HWND btn_export = nullptr;
     HWND btn_import = nullptr;
+
+    std::vector<HWND> tab4_ctrls;
 
     int S(int px) const { return MulDiv(px, static_cast<int>(dpi), 96); }
 };
@@ -804,6 +815,7 @@ void ShowTabPage(SettingsApp& app, int tab_idx) {
     set_vis(app.tab1_ctrls, tab_idx == 1);
     set_vis(app.tab2_ctrls, tab_idx == 2);
     set_vis(app.tab3_ctrls, tab_idx == 3);
+    set_vis(app.tab4_ctrls, tab_idx == 4);
 }
 
 void BuildControls(SettingsApp& app) {
@@ -823,6 +835,7 @@ void BuildControls(SettingsApp& app) {
     ti.pszText = const_cast<LPWSTR>(L"進階"); TabCtrl_InsertItem(app.tab, 1, &ti);
     ti.pszText = const_cast<LPWSTR>(L"鍵盤"); TabCtrl_InsertItem(app.tab, 2, &ti);
     ti.pszText = const_cast<LPWSTR>(L"設定檔"); TabCtrl_InsertItem(app.tab, 3, &ti);
+    ti.pszText = const_cast<LPWSTR>(L"關於"); TabCtrl_InsertItem(app.tab, 4, &ti);
 
     app.btn_ok = CreateWindowExW(
         0, L"BUTTON", L"確認",
@@ -1059,6 +1072,49 @@ void BuildControls(SettingsApp& app) {
     ApplyFont(app.btn_import, app.font);
     app.tab3_ctrls.push_back(app.btn_import);
 
+    // Tab 4: 關於
+    const int icon_px = app.S(48);
+    app.about_icon = static_cast<HICON>(LoadImageW(
+        app.hInst,
+        MAKEINTRESOURCEW(IDI_ZZHUYIN_ICON),
+        IMAGE_ICON,
+        icon_px,
+        icon_px,
+        LR_DEFAULTCOLOR));
+    HWND pic_icon = CreateWindowExW(
+        0, L"STATIC", L"",
+        WS_CHILD | SS_ICON | SS_REALSIZEIMAGE,
+        app.S(36), app.S(52), icon_px, icon_px,
+        parent, nullptr, app.hInst, nullptr);
+    if (app.about_icon) {
+        SendMessageW(pic_icon, STM_SETICON, reinterpret_cast<WPARAM>(app.about_icon), 0);
+    }
+    app.tab4_ctrls.push_back(pic_icon);
+
+    HWND lbl_title = add_label(app.tab4_ctrls, L"Z注音 (ZZhuyin)", 98, 50, 340, 26);
+    if (app.title_font) {
+        ApplyFont(lbl_title, app.title_font);
+    }
+    add_label(app.tab4_ctrls, L"目前版本：v" ZZHUYIN_WIDEN(ZZHUYIN_VERSION_STRING), 98, 78, 340, 20);
+    add_label(app.tab4_ctrls, L"經典 Windows 7 風格傳統注音輸入法", 98, 100, 340, 20);
+
+    add_label(app.tab4_ctrls, L"版權宣告:", 26, 136, 70, 18);
+    add_sep(app.tab4_ctrls, 96, 144, 360);
+
+    add_label(app.tab4_ctrls, L"Copyright © 2026 zack709 / Buglife Corporation", 38, 162, 412, 20);
+    add_label(app.tab4_ctrls, L"授權條款：Apache License 2.0 + Commons Clause v1.0", 38, 186, 412, 20);
+    add_label(
+        app.tab4_ctrls,
+        L"本軟體依 Apache License 2.0 授權條款，並附加 Commons Clause License Condition v1.0 條款釋出。\r\n"
+        L"您可以自由使用、修改與散佈本軟體，但未經授權不得進行商業販售（Sell）。",
+        38, 214, 412, 76);
+
+    add_label(app.tab4_ctrls, L"專案資訊:", 26, 304, 70, 18);
+    add_sep(app.tab4_ctrls, 96, 312, 360);
+
+    add_label(app.tab4_ctrls, L"專案首頁：https://github.com/zack709/ZZhuyin", 38, 330, 412, 20);
+    add_label(app.tab4_ctrls, L"支援平台：Windows (TSF) / macOS (IMK) / Linux (IBus)", 38, 354, 412, 20);
+
     LoadConfigIntoUi(app);
     ShowTabPage(app, 0);
 }
@@ -1072,6 +1128,7 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         app->hwnd = hwnd;
         app->dpi = QueryDpi(hwnd);
         app->font = CreateUiFont(app->dpi, 9);
+        app->title_font = CreateUiFont(app->dpi, 13, FW_BOLD);
         app->kbd_font = CreateUiFont(app->dpi, 9);
         RebuildThemeBrushes(*app);
     }
@@ -1259,7 +1316,9 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         case WM_DESTROY:
             if (app->tab) RemoveWindowSubclass(app->tab, TabSubclassProc, 1);
             if (app->font) { DeleteObject(app->font); app->font = nullptr; }
+            if (app->title_font) { DeleteObject(app->title_font); app->title_font = nullptr; }
             if (app->kbd_font) { DeleteObject(app->kbd_font); app->kbd_font = nullptr; }
+            if (app->about_icon) { DestroyIcon(app->about_icon); app->about_icon = nullptr; }
             if (app->win_brush) { DeleteObject(app->win_brush); app->win_brush = nullptr; }
             if (app->page_brush) { DeleteObject(app->page_brush); app->page_brush = nullptr; }
             PostQuitMessage(0);
