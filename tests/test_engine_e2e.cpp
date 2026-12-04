@@ -530,3 +530,51 @@ TEST(NumpadAlwaysHalfWidthInAllModes) {
         EXPECT_EQ(engine.State(), zzhuyin::EngineState::Idle);
     }
 }
+
+TEST(ShiftSpaceToggleFullShape) {
+    zzhuyin::EngineConfig cfg{};
+    cfg.left_shift_toggle_mode = true;
+    zzhuyin::ZhuyinEngine engine(TestDict(), cfg);
+
+    EXPECT_TRUE(engine.IsNativeMode());
+    EXPECT_FALSE(engine.IsFullShapeMode());
+
+    // Simulate holding Left Shift + pressing Space + releasing Left Shift
+    zzhuyin::KeyEvent shift_down{};
+    shift_down.vk_code = zzhuyin::vk::kLShift;
+    shift_down.modifiers = zzhuyin::mod::kShift;
+    shift_down.timestamp_ms = 1000;
+    engine.ProcessKey(shift_down);
+
+    auto o_toggle = engine.ProcessKey(MakeVkKey(zzhuyin::vk::kSpace, zzhuyin::mod::kShift));
+    EXPECT_TRUE(o_toggle.handled);
+    EXPECT_TRUE(o_toggle.mode_changed);
+    EXPECT_TRUE(engine.IsFullShapeMode());
+    EXPECT_TRUE(engine.IsNativeMode());
+
+    zzhuyin::KeyEvent shift_up{};
+    shift_up.vk_code = zzhuyin::vk::kLShift;
+    shift_up.is_key_up = true;
+    shift_up.timestamp_ms = 1100;
+    auto o_shift_up = engine.ProcessKey(shift_up);
+    EXPECT_FALSE(o_shift_up.handled);
+    EXPECT_TRUE(engine.IsNativeMode()); // Shift+Space must NOT trigger Shift short-press
+
+    // Switch to English mode and verify Full-Shape outputs full-width ASCII
+    engine.SetNativeMode(false);
+    auto o_fw = engine.ProcessKey(MakeCharKey('a'));
+    EXPECT_TRUE(o_fw.handled);
+    EXPECT_EQ(o_fw.commit_text, u"ａ");
+
+    // Shift + Space in English mode toggles back to Half-Shape
+    auto o_half = engine.ProcessKey(MakeVkKey(zzhuyin::vk::kSpace, zzhuyin::mod::kShift));
+    EXPECT_TRUE(o_half.handled);
+    EXPECT_TRUE(o_half.mode_changed);
+    EXPECT_FALSE(engine.IsFullShapeMode());
+    EXPECT_FALSE(engine.IsNativeMode());
+
+    // Half-shape English passes ASCII through unhandled
+    auto o_hw = engine.ProcessKey(MakeCharKey('a'));
+    EXPECT_FALSE(o_hw.handled);
+    EXPECT_TRUE(o_hw.commit_text.empty());
+}

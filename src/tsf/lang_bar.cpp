@@ -18,6 +18,7 @@ constexpr UINT  kMenuOpenSettings     = 501;
 constexpr UINT  kMenuOutputScript     = 502;
 constexpr UINT  kMenuOutputTrad       = 503;
 constexpr UINT  kMenuOutputSimplified = 504;
+constexpr UINT  kMenuToggleFullShape  = 505;
 
 bool IsSimplified(const LangBarCallbacks& cb) {
     if (cb.is_simplified) {
@@ -33,6 +34,11 @@ bool HandleMenuCommand(UINT cmd, const LangBarCallbacks& cb) {
     if (cmd == kMenuOpenSettings) {
         if (cb.open_settings) {
             cb.open_settings();
+        }
+    } else if (cmd == kMenuToggleFullShape) {
+        if (cb.toggle_full_shape) {
+            cb.toggle_full_shape();
+            return true;
         }
     } else if (cmd == kMenuOutputTrad || cmd == kMenuOutputSimplified) {
         if (cb.update_config) {
@@ -52,8 +58,18 @@ bool ShowRightClickPopup(
 
     const PersistedConfig cfg = cb.get_config ? cb.get_config() : PersistedConfig{};
     const bool is_simplified = cfg.engine.output_simplified;
+    const bool is_full_shape = cb.is_full_shape ? cb.is_full_shape() : false;
 
-    bool has_script_menu = false;
+    bool has_top_items = false;
+    if (cb.toggle_full_shape) {
+        AppendMenuW(
+            menu,
+            MF_STRING | (is_full_shape ? MF_CHECKED : MF_UNCHECKED),
+            kMenuToggleFullShape,
+            L"全形模式 (Shift+Space)");
+        has_top_items = true;
+    }
+
     if (HMENU script_submenu = CreatePopupMenu()) {
         AppendMenuW(
             script_submenu,
@@ -70,14 +86,14 @@ bool ShowRightClickPopup(
                 MF_POPUP,
                 reinterpret_cast<UINT_PTR>(script_submenu),
                 L"輸出字種")) {
-            has_script_menu = true;
+            has_top_items = true;
         } else {
             DestroyMenu(script_submenu);
         }
     }
 
     if (cb.open_settings) {
-        if (has_script_menu) {
+        if (has_top_items) {
             AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
         }
         AppendMenuW(menu, MF_STRING, kMenuOpenSettings, L"設定值");
@@ -214,6 +230,16 @@ STDMETHODIMP LangBarButton::InitMenu(ITfMenu* pMenu) {
 
     const PersistedConfig cfg = cb_.get_config ? cb_.get_config() : PersistedConfig{};
     const bool is_simplified = cfg.engine.output_simplified;
+    const bool is_full_shape = cb_.is_full_shape ? cb_.is_full_shape() : false;
+
+    if (cb_.toggle_full_shape) {
+        constexpr wchar_t kFullShapeText[] = L"全形模式 (Shift+Space)";
+        pMenu->AddMenuItem(
+            kMenuToggleFullShape,
+            is_full_shape ? TF_LBMENUF_CHECKED : 0,
+            nullptr, nullptr,
+            kFullShapeText, static_cast<ULONG>(wcslen(kFullShapeText)), nullptr);
+    }
 
     constexpr wchar_t kOutputScriptText[] = L"輸出字種";
     ITfMenu* sub_menu = nullptr;
@@ -280,28 +306,44 @@ HICON LangBarButton::RenderModeIcon(bool is_native, bool is_full_shape, bool is_
         return nullptr;
     }
 
-    // Classic Win7 framed keycap tile silhouette:
-    // - Traditional Chinese: Teal / Ice-Ivory with "ㄅ"
-    // - Simplified Chinese:  Warm Terracotta / Cream with "简"
-    // - English:             Cool Slate with "英"
+    // Mode keycap tile silhouettes (clearly separated from the deep-teal "Z" brand profile icon):
+    // - Traditional Chinese: Teal / Ice-Ivory with "繁"
+    // - Simplified Chinese:  Warm Terracotta / Cream with "簡"
+    // - English (Half-shape): Light Slate with dark "英"
+    // - English (Full-shape): Inverted Deep Slate with bright Amber rim & cream "英" + corner dot
     auto* pixels = static_cast<uint32_t*>(bits);
     const bool simplified_native = is_native && is_simplified;
-    const uint32_t outer_border = !is_native
-        ? 0xFF334155u // Dark Slate
-        : (simplified_native ? 0xFF7C2D12u : 0xFF134E4Au); // Deep Terracotta / Deep Teal
-    const uint32_t inner_rim = !is_native
-        ? 0xFFCBD5E1u // Cool Rim
-        : (simplified_native ? 0xFFFED7AAu : 0xFF99F6E4u); // Warm Apricot / Soft Mint
-    const uint32_t inner_bg = !is_native
-        ? 0xFFF1F5F9u // Light Slate
-        : (simplified_native ? 0xFFFFF7EDu : 0xFFF0FDFAu); // Warm Cream / Crisp Ice-Ivory
+    const bool english_full_shape = !is_native && is_full_shape;
 
+    uint32_t outer_border = 0;
+    uint32_t inner_rim    = 0;
+    uint32_t inner_bg     = 0;
+    if (english_full_shape) {
+        outer_border = 0xFF92400Eu; // Deep Amber-Brown
+        inner_rim    = 0xFFF59E0Bu; // Bright Amber Gold
+        inner_bg     = 0xFF1E293Bu; // Deep Slate-800 (inverted dark fill)
+    } else if (!is_native) {
+        outer_border = 0xFF334155u; // Dark Slate
+        inner_rim    = 0xFFCBD5E1u; // Cool Rim
+        inner_bg     = 0xFFF1F5F9u; // Light Slate
+    } else if (simplified_native) {
+        outer_border = 0xFF7C2D12u; // Deep Terracotta
+        inner_rim    = 0xFFFED7AAu; // Warm Apricot
+        inner_bg     = 0xFFFFF7EDu; // Warm Cream
+    } else {
+        outer_border = 0xFF134E4Au; // Deep Teal
+        inner_rim    = 0xFF99F6E4u; // Soft Mint
+        inner_bg     = 0xFFF0FDFAu; // Crisp Ice-Ivory
+    }
+
+    const int rim_thickness = english_full_shape ? 2 : 1;
     for (int y = 0; y < kSize; ++y) {
         for (int x = 0; x < kSize; ++x) {
             uint32_t col = inner_bg;
             if (x < 2 || x >= kSize - 2 || y < 2 || y >= kSize - 2) {
                 col = outer_border;
-            } else if (x == 2 || x == kSize - 3 || y == 2 || y == kSize - 3) {
+            } else if (x < 2 + rim_thickness || x >= kSize - 2 - rim_thickness ||
+                       y < 2 + rim_thickness || y >= kSize - 2 - rim_thickness) {
                 col = inner_rim;
             }
             pixels[y * kSize + x] = col;
@@ -311,40 +353,39 @@ HICON LangBarButton::RenderModeIcon(bool is_native, bool is_full_shape, bool is_
     HGDIOBJ old_bmp = SelectObject(mem_dc, color_bmp);
 
     LOGFONTW lf{};
-    lf.lfHeight = -23;
-    lf.lfWeight = FW_EXTRABOLD;
+    lf.lfHeight = -22;
+    lf.lfWeight = FW_BOLD;
     lf.lfCharSet = DEFAULT_CHARSET;
-    lf.lfQuality = NONANTIALIASED_QUALITY;
+    lf.lfQuality = ANTIALIASED_QUALITY;
     wcsncpy_s(lf.lfFaceName, L"Microsoft JhengHei UI", _TRUNCATE);
     HFONT font = CreateFontIndirectW(&lf);
     HGDIOBJ old_font = SelectObject(mem_dc, font);
 
     SetBkMode(mem_dc, TRANSPARENT);
 
-    const wchar_t* glyph = !is_native ? L"英" : (simplified_native ? L"简" : L"ㄅ");
+    const wchar_t* glyph = !is_native ? L"英" : (simplified_native ? L"簡" : L"繁");
     RECT rc{0, -1, kSize, kSize - 1};
 
-    // Subtle bright halo behind the glyph (matching the classic Win7 ㄅ icon aesthetic)
-    SetTextColor(mem_dc, RGB(255, 255, 255));
-    const POINT offsets[] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
-    for (const auto& off : offsets) {
-        RECT hrc{rc.left + off.x, rc.top + off.y, rc.right + off.x, rc.bottom + off.y};
-        DrawTextW(mem_dc, glyph, 1, &hrc, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
-    }
-
-    // Main bold glyph: Vibrant Deep Teal (繁), Burnt Orange (简), Charcoal Slate (英)
-    const COLORREF glyph_color = !is_native
-        ? RGB(51, 65, 85)
-        : (simplified_native ? RGB(194, 65, 12) : RGB(15, 118, 110));
+    // Main bold glyph:
+    // - Traditional: Deep Teal
+    // - Simplified:  Burnt Orange
+    // - English Half: Charcoal Slate
+    // - English Full: Warm Cream-White on Deep Slate
+    const COLORREF glyph_color = english_full_shape
+        ? RGB(254, 243, 199)
+        : (!is_native
+            ? RGB(51, 65, 85)
+            : (simplified_native ? RGB(194, 65, 12) : RGB(15, 118, 110)));
     SetTextColor(mem_dc, glyph_color);
     DrawTextW(mem_dc, glyph, 1, &rc, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
 
-    // Small contrasting dot at bottom-right inside the tile when Full-Shape is active
-    // (cool teal dot on warm Simplified tile; warm amber dot on Teal/Slate tiles)
+    // Contrasting corner badge at bottom-right inside the tile when Full-Shape is active
     if (is_full_shape) {
         const uint32_t dot_color = simplified_native ? 0xFF0D9488u : 0xFFF59E0Bu;
-        for (int y = kSize - 7; y < kSize - 3; ++y) {
-            for (int x = kSize - 7; x < kSize - 3; ++x) {
+        const int dot_start = kSize - 9;
+        const int dot_end   = kSize - 3;
+        for (int y = dot_start; y < dot_end; ++y) {
+            for (int x = dot_start; x < dot_end; ++x) {
                 pixels[y * kSize + x] = dot_color;
             }
         }
@@ -383,8 +424,9 @@ STDMETHODIMP LangBarButton::GetIcon(HICON* phIcon) {
 STDMETHODIMP LangBarButton::GetText(BSTR* pbstrText) {
     if (!pbstrText) return E_INVALIDARG;
     const bool native = cb_.is_native ? cb_.is_native() : true;
+    const bool full   = cb_.is_full_shape ? cb_.is_full_shape() : false;
     const bool simp   = IsSimplified(cb_);
-    const wchar_t* text = !native ? L"英" : (simp ? L"简" : L"ㄅ");
+    const wchar_t* text = !native ? (full ? L"英全" : L"英") : (simp ? L"簡" : L"繁");
     *pbstrText = SysAllocString(text);
     return *pbstrText ? S_OK : E_OUTOFMEMORY;
 }

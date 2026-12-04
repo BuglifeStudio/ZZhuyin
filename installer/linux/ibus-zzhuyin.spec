@@ -1,5 +1,5 @@
 Name:           ibus-zzhuyin
-Version:        0.3.1
+Version:        0.3.2
 Release:        1%{?dist}
 Summary:        Traditional Windows 7 style Zhuyin (Bopomofo) input method for IBus
 
@@ -75,6 +75,9 @@ fi
 %{_datadir}/icons/hicolor/scalable/status/zzhuyin-en.svg
 
 %changelog
+* Fri Dec 04 2026 ZZhuyin Contributors <https://github.com/zack709/ZZhuyin> - 0.3.2-1
+- Separate Z brand profile icon from mode icons (繁/簡/英) and add Shift+Space full-shape toggle
+
 * Thu Dec 03 2026 ZZhuyin Contributors <https://github.com/zack709/ZZhuyin> - 0.3.1-1
 - Add Ctrl+Shift punctuation shortcuts and Windows static MSVC runtime linkage
 
