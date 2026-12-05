@@ -1,5 +1,5 @@
 Name:           ibus-zzhuyin
-Version:        0.3.3
+Version:        0.3.4
 Release:        1%{?dist}
 Summary:        Traditional Windows 7 style Zhuyin (Bopomofo) input method for IBus
 
@@ -75,6 +75,9 @@ fi
 %{_datadir}/icons/hicolor/scalable/status/zzhuyin-en.svg
 
 %changelog
+* Sat Dec 05 2026 ZZhuyin Contributors <https://github.com/zack709/ZZhuyin> - 0.3.4-1
+- Fix Start Menu candidate/symbol window Z-order, volatile registry key reboot reset, and installer keyboard registration
+
 * Sat Dec 05 2026 ZZhuyin Contributors <https://github.com/zack709/ZZhuyin> - 0.3.3-1
 - Add GitHub Release update checker in About settings tab and startup auto-check on Windows
 

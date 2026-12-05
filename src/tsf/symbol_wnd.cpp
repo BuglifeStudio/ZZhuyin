@@ -57,14 +57,60 @@ void SymbolKeyboardWindow::RebuildFonts() {
     fixed_font_  = make_font(8, FW_NORMAL);
 }
 
-bool SymbolKeyboardWindow::Create(HINSTANCE hInst) {
-    if (hwnd_) return true;
+bool SymbolKeyboardWindow::Create(HINSTANCE hInst, HWND owner_hwnd) {
+    hInst_ = hInst;
+    return EnsureWindowForOwner(owner_hwnd);
+}
+
+bool SymbolKeyboardWindow::EnsureWindowForOwner(HWND owner_hwnd) {
+    if (!hInst_) return false;
+
+    if (hwnd_ && !IsWindow(hwnd_)) {
+        hwnd_ = nullptr;
+        owner_hwnd_ = nullptr;
+        tracking_mouse_ = false;
+        dragging_ = false;
+    }
+
+    HWND target_owner = nullptr;
+    if (owner_hwnd && IsWindow(owner_hwnd) && owner_hwnd != hwnd_) {
+        DWORD owner_pid = 0;
+        GetWindowThreadProcessId(owner_hwnd, &owner_pid);
+        if (owner_pid == GetCurrentProcessId()) {
+            target_owner = owner_hwnd;
+            HWND root = GetAncestor(owner_hwnd, GA_ROOT);
+            if (root && IsWindow(root) && root != hwnd_) {
+                DWORD root_pid = 0;
+                GetWindowThreadProcessId(root, &root_pid);
+                if (root_pid == GetCurrentProcessId()) {
+                    target_owner = root;
+                }
+            }
+        }
+    }
+
+    if (hwnd_ && owner_hwnd_ == target_owner) {
+        return true;
+    }
+
+    RECT prev_rect{};
+    bool had_prev_pos = false;
+    if (hwnd_) {
+        if (positioned_ && GetWindowRect(hwnd_, &prev_rect)) {
+            had_prev_pos = true;
+        }
+        DestroyWindow(hwnd_);
+        hwnd_ = nullptr;
+        owner_hwnd_ = nullptr;
+        tracking_mouse_ = false;
+        dragging_ = false;
+    }
 
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
     wc.style = CS_HREDRAW | CS_VREDRAW | CS_DROPSHADOW;
     wc.lpfnWndProc = WndProc;
-    wc.hInstance = hInst;
+    wc.hInstance = hInst_;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.lpszClassName = kSymbolWndClass;
     RegisterClassExW(&wc);
@@ -74,11 +120,30 @@ bool SymbolKeyboardWindow::Create(HINSTANCE hInst) {
         kSymbolWndClass,
         L"",
         WS_POPUP | WS_BORDER,
-        0, 0, kBaseWidth, kBaseHeight,
-        nullptr, nullptr, hInst, this);
+        had_prev_pos ? prev_rect.left : 0,
+        had_prev_pos ? prev_rect.top : 0,
+        kBaseWidth, kBaseHeight,
+        target_owner, nullptr, hInst_, this);
 
-    if (!hwnd_) return false;
+    if (!hwnd_ && target_owner) {
+        target_owner = nullptr;
+        hwnd_ = CreateWindowExW(
+            WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
+            kSymbolWndClass,
+            L"",
+            WS_POPUP | WS_BORDER,
+            had_prev_pos ? prev_rect.left : 0,
+            had_prev_pos ? prev_rect.top : 0,
+            kBaseWidth, kBaseHeight,
+            nullptr, nullptr, hInst_, this);
+    }
 
+    if (!hwnd_) {
+        owner_hwnd_ = nullptr;
+        return false;
+    }
+
+    owner_hwnd_ = target_owner;
     dpi_ = QueryWindowDpi(hwnd_);
     RebuildFonts();
     ComputeLayout();
@@ -90,6 +155,9 @@ void SymbolKeyboardWindow::Destroy() {
         DestroyWindow(hwnd_);
         hwnd_ = nullptr;
     }
+    owner_hwnd_ = nullptr;
+    tracking_mouse_ = false;
+    dragging_ = false;
     if (label_font_)  { DeleteObject(label_font_);  label_font_  = nullptr; }
     if (symbol_font_) { DeleteObject(symbol_font_); symbol_font_ = nullptr; }
     if (fixed_font_)  { DeleteObject(fixed_font_);  fixed_font_  = nullptr; }
@@ -108,8 +176,8 @@ bool SymbolKeyboardWindow::IsVisible() const {
     return hwnd_ != nullptr && IsWindowVisible(hwnd_) != FALSE;
 }
 
-void SymbolKeyboardWindow::Show() {
-    if (!hwnd_) return;
+void SymbolKeyboardWindow::Show(HWND owner_hwnd) {
+    if (!EnsureWindowForOwner(owner_hwnd)) return;
 
     const UINT new_dpi = QueryWindowDpi(hwnd_);
     if (new_dpi != dpi_) {
@@ -403,6 +471,16 @@ LRESULT CALLBACK SymbolKeyboardWindow::WndProc(HWND hwnd, UINT msg, WPARAM wPara
         self->hwnd_ = hwnd;
     } else {
         self = reinterpret_cast<SymbolKeyboardWindow*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    }
+    if (msg == WM_NCDESTROY) {
+        if (self && self->hwnd_ == hwnd) {
+            self->hwnd_ = nullptr;
+            self->owner_hwnd_ = nullptr;
+            self->tracking_mouse_ = false;
+            self->dragging_ = false;
+        }
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+        return DefWindowProcW(hwnd, msg, wParam, lParam);
     }
     if (self) return self->HandleMessage(msg, wParam, lParam);
     return DefWindowProcW(hwnd, msg, wParam, lParam);

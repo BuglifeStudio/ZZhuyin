@@ -2,16 +2,16 @@
 ; Supports building separate x64, arm64, and x86 installers via /DArch=x64, /DArch=arm64, or /DArch=x86
 ;
 ; Example:
-;   iscc /DArch=x64 /DAppVersion=0.3.3 /DBuildDir=..\build-release /DZDictFile=..\dist\zzhuyin.zdict /O..\dist installer\zzhuyin.iss
-;   iscc /DArch=arm64 /DAppVersion=0.3.3 /DBuildDir=..\build-release-arm64 /DZDictFile=..\dist\zzhuyin.zdict /O..\dist installer\zzhuyin.iss
-;   iscc /DArch=x86 /DAppVersion=0.3.3 /DBuildDir=..\build-release-x86 /DZDictFile=..\dist\zzhuyin.zdict /O..\dist installer\zzhuyin.iss
+;   iscc /DArch=x64 /DAppVersion=0.3.4 /DBuildDir=..\build-release /DZDictFile=..\dist\zzhuyin.zdict /O..\dist installer\zzhuyin.iss
+;   iscc /DArch=arm64 /DAppVersion=0.3.4 /DBuildDir=..\build-release-arm64 /DZDictFile=..\dist\zzhuyin.zdict /O..\dist installer\zzhuyin.iss
+;   iscc /DArch=x86 /DAppVersion=0.3.4 /DBuildDir=..\build-release-x86 /DZDictFile=..\dist\zzhuyin.zdict /O..\dist installer\zzhuyin.iss
 
 #ifndef Arch
   #define Arch "x64"
 #endif
 
 #ifndef AppVersion
-  #define AppVersion "0.3.3"
+  #define AppVersion "0.3.4"
 #endif
 
 #ifndef BuildDir
@@ -96,11 +96,11 @@ Source: "..\CHANGELOG.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Run]
 ; Add ZZhuyin TIP to the logged-in user's Windows 10/11 keyboard list (TSF DLLs are registered in CurStepChanged(ssPostInstall))
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""$t='{#TipId}'; $l=Get-WinUserLanguageList; $z=$l | Where-Object {{$_.LanguageTag -like 'zh-Hant*' -or $_.LanguageTag -eq 'zh-TW'}} | Select-Object -First 1; if (-not $z) {{ $z=$l | Where-Object {{$_.LanguageTag -like 'zh*'}} | Select-Object -First 1 }}; if ($z -and -not ($z.InputMethodTips -contains $t)) {{ $z.InputMethodTips.Add($t); Set-WinUserLanguageList $l -Force -WarningAction SilentlyContinue }}"""; StatusMsg: "正在將 Z注音 加入系統鍵盤清單..."; Flags: runhidden waituntilterminated runasoriginaluser
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""$t='{#TipId}'; $l=Get-WinUserLanguageList; $z=$l | Where-Object {{$_.LanguageTag -like 'zh-Hant*' -or $_.LanguageTag -eq 'zh-TW'} | Select-Object -First 1; if (-not $z) {{ $z=$l | Where-Object {{$_.LanguageTag -like 'zh*'} | Select-Object -First 1 }; if ($z -and -not ($z.InputMethodTips -contains $t)) {{ $z.InputMethodTips.Add($t); Set-WinUserLanguageList $l -Force -WarningAction SilentlyContinue }"""; StatusMsg: "正在將 Z注音 加入系統鍵盤清單..."; Flags: runhidden waituntilterminated runasoriginaluser
 
 [UninstallRun]
 ; Remove ZZhuyin TIP from all entries in the user's keyboard list
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""$t='{#TipId}'; $l=Get-WinUserLanguageList; $changed=$false; foreach ($z in $l) {{ if ($z.InputMethodTips -contains $t) {{ [void]$z.InputMethodTips.Remove($t); $changed=$true }} }}; if ($changed) {{ Set-WinUserLanguageList $l -Force -WarningAction SilentlyContinue }}"""; RunOnceId: "RemoveZZhuyinTip"; Flags: runhidden waituntilterminated
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""$t='{#TipId}'; $l=Get-WinUserLanguageList; $changed=$false; foreach ($z in $l) {{ if ($z.InputMethodTips -contains $t) {{ [void]$z.InputMethodTips.Remove($t); $changed=$true } }; if ($changed) {{ Set-WinUserLanguageList $l -Force -WarningAction SilentlyContinue }"""; RunOnceId: "RemoveZZhuyinTip"; Flags: runhidden waituntilterminated
 #if Arch == "x64"
 ; Unregister 32-bit TSF COM server
 Filename: "{syswow64}\regsvr32.exe"; Parameters: "/u /s ""{app}\x86\zzhuyin_tsf.dll"""; RunOnceId: "UnregZZhuyinDllX86"; Flags: runhidden waituntilterminated

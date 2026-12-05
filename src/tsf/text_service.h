@@ -6,6 +6,7 @@
 #include "tsf/config_reg.h"
 #include "tsf/lang_bar.h"
 #include "tsf/symbol_wnd.h"
+#include "tsf/ui_element.h"
 
 #include <ctffunc.h>
 #include <msctf.h>
@@ -85,6 +86,11 @@ private:
     void UpdatePasswordMode(ITfContext* context);
     void InitLangBar();
     void UninitLangBar();
+    void InitUIElementMgr();
+    void UninitUIElementMgr();
+    void UpdateUIElement(const CandidateView& view, ITfContext* context);
+    void EndUIElement();
+    HWND ResolveHostOwnerHwnd(ITfContext* context) const;
     void ApplyPersistedConfig(const PersistedConfig& cfg);
 
     zzhuyin::KeyEvent TranslateKeyEvent(WPARAM wParam, LPARAM lParam, bool is_key_up) const;
@@ -125,6 +131,12 @@ private:
     CandidateWindow candidate_wnd_;
     SymbolKeyboardWindow symbol_wnd_;
     LangBarButton* lang_bar_btn_ = nullptr;
+
+    ITfUIElementMgr* ui_element_mgr_ = nullptr;
+    CandidateListUIElement* candidate_ui_element_ = nullptr;
+    DWORD ui_element_id_ = TF_INVALID_UIELEMENTID;
+    bool uielement_only_ = false;
+    bool show_own_candidate_ui_ = true;
 };
 
 } // namespace zzhuyin::tsf

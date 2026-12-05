@@ -1,5 +1,7 @@
 #include "tsf/config_reg.h"
 
+#include <aclapi.h>
+#include <sddl.h>
 #include <algorithm>
 #include <filesystem>
 #include <string>
@@ -20,6 +22,94 @@ bool WriteDword(HKEY hKey, const wchar_t* name, DWORD val) {
     return RegSetValueExW(
         hKey, name, 0, REG_DWORD,
         reinterpret_cast<const BYTE*>(&val), sizeof(DWORD)) == ERROR_SUCCESS;
+}
+
+void GrantAppContainerReadAccess(HKEY hKey) {
+    if (!hKey) return;
+    PSID app_pkg_sid = nullptr;
+    if (!ConvertStringSidToSidW(L"S-1-15-2-1", &app_pkg_sid) || !app_pkg_sid) {
+        return;
+    }
+    PACL old_dacl = nullptr;
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    if (GetSecurityInfo(
+            hKey, SE_REGISTRY_KEY, DACL_SECURITY_INFORMATION,
+            nullptr, nullptr, &old_dacl, nullptr, &sd) == ERROR_SUCCESS) {
+        EXPLICIT_ACCESSW ea{};
+        ea.grfAccessPermissions = KEY_READ;
+        ea.grfAccessMode = GRANT_ACCESS;
+        ea.grfInheritance = SUB_CONTAINERS_AND_OBJECTS_INHERIT;
+        ea.Trustee.TrusteeForm = TRUSTEE_IS_SID;
+        ea.Trustee.TrusteeType = TRUSTEE_IS_WELL_KNOWN_GROUP;
+        ea.Trustee.ptstrName = static_cast<LPWSTR>(app_pkg_sid);
+
+        PACL new_dacl = nullptr;
+        if (SetEntriesInAclW(1, &ea, old_dacl, &new_dacl) == ERROR_SUCCESS && new_dacl) {
+            SetSecurityInfo(
+                hKey, SE_REGISTRY_KEY, DACL_SECURITY_INFORMATION,
+                nullptr, nullptr, new_dacl, nullptr);
+            LocalFree(new_dacl);
+        }
+        if (sd) LocalFree(sd);
+    }
+    LocalFree(app_pkg_sid);
+}
+
+bool IsKeyVolatile(HKEY hKey) {
+    HKEY probe = nullptr;
+    const LSTATUS st = RegCreateKeyExW(
+        hKey, L"_PersistProbe", 0, nullptr,
+        REG_OPTION_NON_VOLATILE, KEY_WRITE | KEY_WOW64_64KEY, nullptr, &probe, nullptr);
+    if (st == ERROR_SUCCESS && probe) {
+        RegCloseKey(probe);
+        RegDeleteKeyExW(hKey, L"_PersistProbe", KEY_WOW64_64KEY, 0);
+        return false;
+    }
+    return st == ERROR_CHILD_MUST_BE_VOLATILE;
+}
+
+bool OpenOrCreatePersistentKey(const wchar_t* sub_key, HKEY* out_key) {
+    if (!out_key) return false;
+    *out_key = nullptr;
+
+    const REGSAM full_access = KEY_READ | KEY_WRITE | READ_CONTROL | WRITE_DAC | KEY_WOW64_64KEY;
+    const REGSAM basic_access = KEY_WRITE | KEY_WOW64_64KEY;
+
+    HKEY hKey = nullptr;
+    LSTATUS st = RegCreateKeyExW(
+        HKEY_CURRENT_USER, sub_key, 0, nullptr,
+        REG_OPTION_NON_VOLATILE, full_access, nullptr, &hKey, nullptr);
+    if (st != ERROR_SUCCESS) {
+        st = RegCreateKeyExW(
+            HKEY_CURRENT_USER, sub_key, 0, nullptr,
+            REG_OPTION_NON_VOLATILE, basic_access, nullptr, &hKey, nullptr);
+    }
+    if (st != ERROR_SUCCESS || !hKey) {
+        return false;
+    }
+
+    // Self-heal if an earlier version created HKCU\Software\ZZhuyin as a volatile key:
+    // delete the volatile key and recreate it as non-volatile so settings survive reboot.
+    if (IsKeyVolatile(hKey)) {
+        RegCloseKey(hKey);
+        hKey = nullptr;
+        RegDeleteTreeW(HKEY_CURRENT_USER, sub_key);
+
+        st = RegCreateKeyExW(
+            HKEY_CURRENT_USER, sub_key, 0, nullptr,
+            REG_OPTION_NON_VOLATILE, full_access, nullptr, &hKey, nullptr);
+        if (st != ERROR_SUCCESS) {
+            st = RegCreateKeyExW(
+                HKEY_CURRENT_USER, sub_key, 0, nullptr,
+                REG_OPTION_NON_VOLATILE, basic_access, nullptr, &hKey, nullptr);
+        }
+        if (st != ERROR_SUCCESS || !hKey) {
+            return false;
+        }
+    }
+
+    *out_key = hKey;
+    return true;
 }
 
 } // namespace
@@ -91,9 +181,7 @@ PersistedConfig ConfigStore::Load(const wchar_t* sub_key) {
 
 bool ConfigStore::Save(const PersistedConfig& cfg, const wchar_t* sub_key) {
     HKEY hKey = nullptr;
-    if (RegCreateKeyExW(
-            HKEY_CURRENT_USER, sub_key, 0, nullptr,
-            REG_OPTION_NON_VOLATILE, KEY_WRITE | KEY_WOW64_64KEY, nullptr, &hKey, nullptr) != ERROR_SUCCESS) {
+    if (!OpenOrCreatePersistentKey(sub_key, &hKey)) {
         return false;
     }
 
@@ -119,6 +207,7 @@ bool ConfigStore::Save(const PersistedConfig& cfg, const wchar_t* sub_key) {
             cfg.ui.font_size_pt, UiConfig::kMinFontSizePt, UiConfig::kMaxFontSizePt)));
     ok &= WriteDword(hKey, L"DarkTheme", cfg.ui.dark_theme ? 1u : 0u);
 
+    GrantAppContainerReadAccess(hKey);
     RegCloseKey(hKey);
     return ok;
 }

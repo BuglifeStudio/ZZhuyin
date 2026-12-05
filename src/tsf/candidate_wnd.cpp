@@ -77,32 +77,86 @@ void CandidateWindow::RebuildFont() {
     font_ = CreateFontIndirectW(&lf);
 }
 
-bool CandidateWindow::Create(HINSTANCE hInst) {
-    if (hwnd_) {
+bool CandidateWindow::Create(HINSTANCE hInst, HWND owner_hwnd) {
+    hInst_ = hInst;
+    return EnsureWindowForOwner(owner_hwnd);
+}
+
+bool CandidateWindow::EnsureWindowForOwner(HWND owner_hwnd) {
+    if (!hInst_) {
+        return false;
+    }
+
+    if (hwnd_ && !IsWindow(hwnd_)) {
+        hwnd_ = nullptr;
+        owner_hwnd_ = nullptr;
+        tracking_mouse_ = false;
+    }
+
+    HWND target_owner = nullptr;
+    if (owner_hwnd && IsWindow(owner_hwnd) && owner_hwnd != hwnd_) {
+        DWORD owner_pid = 0;
+        GetWindowThreadProcessId(owner_hwnd, &owner_pid);
+        if (owner_pid == GetCurrentProcessId()) {
+            target_owner = owner_hwnd;
+            HWND root = GetAncestor(owner_hwnd, GA_ROOT);
+            if (root && IsWindow(root) && root != hwnd_) {
+                DWORD root_pid = 0;
+                GetWindowThreadProcessId(root, &root_pid);
+                if (root_pid == GetCurrentProcessId()) {
+                    target_owner = root;
+                }
+            }
+        }
+    }
+
+    if (hwnd_ && owner_hwnd_ == target_owner) {
         return true;
+    }
+
+    if (hwnd_) {
+        DestroyWindow(hwnd_);
+        hwnd_ = nullptr;
+        owner_hwnd_ = nullptr;
+        tracking_mouse_ = false;
     }
 
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
     wc.style = CS_HREDRAW | CS_VREDRAW | CS_DROPSHADOW;
     wc.lpfnWndProc = WndProc;
-    wc.hInstance = hInst;
+    wc.hInstance = hInst_;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.lpszClassName = kCandidateWndClass;
     RegisterClassExW(&wc);
 
+    // Passing the host's top-level owner window as hWndParent ensures the popup
+    // inherits the host's Windows 10/11 Z-order band (e.g. Start Menu / SearchHost).
     hwnd_ = CreateWindowExW(
         WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
         kCandidateWndClass,
         L"",
         WS_POPUP | WS_BORDER,
         0, 0, 100, 100,
-        nullptr, nullptr, hInst, this);
+        target_owner, nullptr, hInst_, this);
+
+    if (!hwnd_ && target_owner) {
+        target_owner = nullptr;
+        hwnd_ = CreateWindowExW(
+            WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
+            kCandidateWndClass,
+            L"",
+            WS_POPUP | WS_BORDER,
+            0, 0, 100, 100,
+            nullptr, nullptr, hInst_, this);
+    }
 
     if (!hwnd_) {
+        owner_hwnd_ = nullptr;
         return false;
     }
 
+    owner_hwnd_ = target_owner;
     dpi_ = QueryWindowDpi(hwnd_);
     RebuildFont();
     return true;
@@ -113,6 +167,8 @@ void CandidateWindow::Destroy() {
         DestroyWindow(hwnd_);
         hwnd_ = nullptr;
     }
+    owner_hwnd_ = nullptr;
+    tracking_mouse_ = false;
     if (font_) {
         DeleteObject(font_);
         font_ = nullptr;
@@ -236,11 +292,15 @@ void CandidateWindow::PositionNearCaret(const RECT& caret_rect, SIZE win_size) {
         SWP_NOACTIVATE | SWP_SHOWWINDOW);
 }
 
-void CandidateWindow::Update(const CandidateView& view, const RECT& caret_rect) {
+void CandidateWindow::Update(const CandidateView& view, const RECT& caret_rect, HWND owner_hwnd) {
     view_ = view;
     hover_index_ = -1;
-    if (!hwnd_ || !view_.active || view_.page_items.empty()) {
+    if (!view_.active || view_.page_items.empty()) {
         Hide();
+        return;
+    }
+
+    if (!EnsureWindowForOwner(owner_hwnd)) {
         return;
     }
 
@@ -336,6 +396,16 @@ LRESULT CALLBACK CandidateWindow::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LP
         self->hwnd_ = hwnd;
     } else {
         self = reinterpret_cast<CandidateWindow*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    }
+
+    if (msg == WM_NCDESTROY) {
+        if (self && self->hwnd_ == hwnd) {
+            self->hwnd_ = nullptr;
+            self->owner_hwnd_ = nullptr;
+            self->tracking_mouse_ = false;
+        }
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+        return DefWindowProcW(hwnd, msg, wParam, lParam);
     }
 
     if (self) {
