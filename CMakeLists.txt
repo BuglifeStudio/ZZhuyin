@@ -9,7 +9,7 @@ if(CMAKE_HOST_APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     endif()
 endif()
 
-project(ZZhuyin VERSION 0.3.2 LANGUAGES CXX)
+project(ZZhuyin VERSION 0.3.3 LANGUAGES CXX)
 
 if(MSVC)
     # Statically link MSVC runtime (/MT in Release, /MTd in Debug) so zzhuyin_tsf.dll
@@ -42,6 +42,7 @@ endif()
 
 add_library(zzhuyin_shared STATIC
     src/shared/config_yaml.cpp
+    src/shared/update_checker.cpp
 )
 
 target_link_libraries(zzhuyin_shared PUBLIC zzhuyin_core)
@@ -407,6 +408,7 @@ if(WIN32)
         src/tsf/lang_bar.cpp
         src/tsf/config_reg.cpp
         src/tsf/settings_dlg.cpp
+        src/tsf/update_checker_win.cpp
         src/tsf/zzhuyin_tsf.def
         src/tsf/zzhuyin_tsf.rc
     )
@@ -420,6 +422,8 @@ if(WIN32)
         advapi32
         user32
         gdi32
+        shell32
+        winhttp
         uuid
     )
     target_compile_definitions(zzhuyin_tsf PRIVATE
@@ -444,6 +448,7 @@ add_executable(zzhuyin_tests
     tests/test_candidate.cpp
     tests/test_engine_e2e.cpp
     tests/test_config_yaml.cpp
+    tests/test_update_checker.cpp
     tests/test_mac_keymap.cpp
     tests/test_linux_keymap.cpp
     tests/test_linux_utf8.cpp

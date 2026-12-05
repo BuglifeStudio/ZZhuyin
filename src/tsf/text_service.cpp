@@ -6,6 +6,7 @@
 #include "tsf/edit_session.h"
 #include "tsf/guids.h"
 #include "tsf/settings_dlg.h"
+#include "tsf/update_checker_win.h"
 
 #include <inputscope.h>
 #include <oleauto.h>
@@ -222,7 +223,7 @@ STDMETHODIMP TextService::Activate(ITfThreadMgr* ptim, TfClientId tid) {
     return ActivateEx(ptim, tid, 0);
 }
 
-STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* ptim, TfClientId tid, DWORD /*dwFlags*/) {
+STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* ptim, TfClientId tid, DWORD dwFlags) {
     if (!ptim) return E_INVALIDARG;
 
     thread_mgr_ = ptim;
@@ -263,6 +264,7 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* ptim, TfClientId tid, DWORD /
 
     InitOpenCloseCompartment();
     InitLangBar();
+    MaybeAutoCheckUpdateOnStartup(dwFlags);
 
     return S_OK;
 }
