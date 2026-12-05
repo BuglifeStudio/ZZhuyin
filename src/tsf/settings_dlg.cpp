@@ -4,18 +4,20 @@
 #include "core/types.h"
 #include "tsf/lang_bar.h"
 #include "tsf/resource.h"
+#include "tsf/update_checker_win.h"
 
 #include <commctrl.h>
 #include <commdlg.h>
 
 #ifndef ZZHUYIN_VERSION_STRING
-#define ZZHUYIN_VERSION_STRING "0.3.2"
+#define ZZHUYIN_VERSION_STRING "0.3.3"
 #endif
 #define ZZHUYIN_WIDEN_IMPL(x) L##x
 #define ZZHUYIN_WIDEN(x) ZZHUYIN_WIDEN_IMPL(x)
 
 #include <algorithm>
 #include <atomic>
+#include <memory>
 #include <string>
 #include <thread>
 #include <vector>
@@ -73,7 +75,12 @@ enum ControlId : int {
     // Profile (設定檔) tab
     kIdBtnExportProfile = 601,
     kIdBtnImportProfile = 602,
+
+    // About (關於) tab
+    kIdBtnCheckUpdate = 701,
 };
+
+constexpr UINT kMsgUpdateCheckDone = WM_APP + 1;
 
 struct FontSizeChoice {
     const wchar_t* label;
@@ -229,6 +236,9 @@ struct SettingsApp {
     HWND btn_import = nullptr;
 
     std::vector<HWND> tab4_ctrls;
+    HWND btn_check_update = nullptr;
+    HWND lbl_update_status = nullptr;
+    bool checking_update = false;
 
     int S(int px) const { return MulDiv(px, static_cast<int>(dpi), 96); }
 };
@@ -323,7 +333,7 @@ void ApplyThemeToMainWindow(SettingsApp& app) {
     const wchar_t* btn_theme = dark ? L"DarkMode_Explorer" : L"Explorer";
     const wchar_t* cmb_theme = dark ? L"DarkMode_CFD" : L"Explorer";
 
-    for (HWND h : {app.btn_ok, app.btn_cancel, app.btn_charset, app.btn_reset, app.btn_export, app.btn_import}) {
+    for (HWND h : {app.btn_ok, app.btn_cancel, app.btn_charset, app.btn_reset, app.btn_export, app.btn_import, app.btn_check_update}) {
         ApplyUxTheme(h, btn_theme);
     }
     for (HWND h : {app.cmb_default_mode, app.cmb_font_size, app.cmb_orientation, app.cmb_theme, app.cmb_layout}) {
@@ -1115,6 +1125,16 @@ void BuildControls(SettingsApp& app) {
     add_label(app.tab4_ctrls, L"專案首頁：https://github.com/zack709/ZZhuyin", 38, 330, 412, 20);
     add_label(app.tab4_ctrls, L"支援平台：Windows (TSF) / macOS (IMK) / Linux (IBus)", 38, 354, 412, 20);
 
+    app.btn_check_update = CreateWindowExW(
+        0, L"BUTTON", L"檢查更新(U)",
+        WS_CHILD | WS_TABSTOP | BS_PUSHBUTTON,
+        app.S(38), app.S(388), app.S(116), app.S(28),
+        parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdBtnCheckUpdate)), app.hInst, nullptr);
+    ApplyFont(app.btn_check_update, app.font);
+    app.tab4_ctrls.push_back(app.btn_check_update);
+
+    app.lbl_update_status = add_label(app.tab4_ctrls, L"", 166, 393, 284, 20);
+
     LoadConfigIntoUi(app);
     ShowTabPage(app, 0);
 }
@@ -1298,6 +1318,23 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                 }
                 return 0;
             }
+            if (id == kIdBtnCheckUpdate && code == BN_CLICKED) {
+                if (app->checking_update) return 0;
+                app->checking_update = true;
+                if (app->btn_check_update) EnableWindow(app->btn_check_update, FALSE);
+                if (app->lbl_update_status) SetWindowTextW(app->lbl_update_status, L"正在檢查更新...");
+
+                DllAddRef();
+                std::thread([hwnd]() {
+                    auto* result = new UpdateCheckResult(
+                        CheckForUpdatesSync(ZZHUYIN_WIDEN(ZZHUYIN_VERSION_STRING)));
+                    if (!PostMessageW(hwnd, kMsgUpdateCheckDone, 0, reinterpret_cast<LPARAM>(result))) {
+                        delete result;
+                    }
+                    DllRelease();
+                }).detach();
+                return 0;
+            }
             if (id == kIdBtnOk && code == BN_CLICKED) {
                 ConfigStore::Save(app->cfg);
                 if (app->on_saved) {
@@ -1311,6 +1348,45 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                 return 0;
             }
             break;
+        }
+
+        case kMsgUpdateCheckDone: {
+            std::unique_ptr<UpdateCheckResult> res(
+                reinterpret_cast<UpdateCheckResult*>(lParam));
+            app->checking_update = false;
+            if (app->btn_check_update) EnableWindow(app->btn_check_update, TRUE);
+            if (!res) return 0;
+
+            if (res->status == UpdateCheckStatus::UpdateAvailable) {
+                const std::wstring latest_disp =
+                    (!res->latest_version.empty() &&
+                     (res->latest_version.front() == L'v' || res->latest_version.front() == L'V'))
+                    ? res->latest_version
+                    : (L"v" + res->latest_version);
+                if (app->lbl_update_status) {
+                    const std::wstring status = L"發現新版本：" + latest_disp + L"，已開啟更新頁面";
+                    SetWindowTextW(app->lbl_update_status, status.c_str());
+                }
+                OpenReleasePageInBrowser(res->release_url);
+            } else if (res->status == UpdateCheckStatus::UpToDate) {
+                const std::wstring msg =
+                    L"目前已是最新版本 (v" ZZHUYIN_WIDEN(ZZHUYIN_VERSION_STRING) L")。";
+                if (app->lbl_update_status) {
+                    SetWindowTextW(app->lbl_update_status,
+                                   L"目前已是最新版本 (v" ZZHUYIN_WIDEN(ZZHUYIN_VERSION_STRING) L")");
+                }
+                MessageBoxW(hwnd, msg.c_str(), L"Z注音 檢查更新", MB_OK | MB_ICONINFORMATION);
+            } else {
+                if (app->lbl_update_status) {
+                    SetWindowTextW(app->lbl_update_status, L"檢查更新失敗，請稍後再試");
+                }
+                MessageBoxW(
+                    hwnd,
+                    L"無法檢查更新，請確認網路連線或稍後再試。",
+                    L"Z注音 檢查更新",
+                    MB_OK | MB_ICONWARNING);
+            }
+            return 0;
         }
 
         case WM_DESTROY:

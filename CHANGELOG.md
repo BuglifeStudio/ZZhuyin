@@ -4,6 +4,18 @@
 
 ---
 
+## [0.3.3] - 2026-12-05
+
+### 新增與改進
+- **新增 GitHub Release 自動與手動檢查更新功能（Windows）**：
+  - 新增跨平台共用模組（[src/shared/update_checker.h](src/shared/update_checker.h)、[src/shared/update_checker.cpp](src/shared/update_checker.cpp)），提供語意版本比對、GitHub Releases API（`/repos/zack709/ZZhuyin/releases/latest`）頂層欄位解析，以及 Release URL 安全性驗證。
+  - 新增 Windows WinHTTP 檢查器（[src/tsf/update_checker_win.h](src/tsf/update_checker_win.h)、[src/tsf/update_checker_win.cpp](src/tsf/update_checker_win.cpp)）：
+    - **設定「關於」分頁檢查更新**：於 [src/tsf/settings_dlg.cpp](src/tsf/settings_dlg.cpp) 加入「檢查更新(U)」按鈕與狀態提示，按下後於背景檢查 GitHub Releases，若有新版本則自動以預設瀏覽器開啟 Release 頁面。
+    - **開機啟用自動檢查**：於 [src/tsf/text_service.cpp](src/tsf/text_service.cpp) `ActivateEx` 觸發非同步背景檢查；透過揮發性登錄機碼（`HKCU\Software\ZZhuyin\SessionState`）與具名 Mutex 確保每次開機／登入工作階段僅檢查一次（無網路時間隔 5 分鐘重試），自動略過鎖定畫面／UAC 與 AppContainer 程序，偵測到新版時提示並開啟 Release 頁面。
+  - 新增 4 項更新檢查單元測試（[tests/test_update_checker.cpp](tests/test_update_checker.cpp)）。
+
+---
+
 ## [0.3.2] - 2026-12-04
 
 ### 新增與改進
