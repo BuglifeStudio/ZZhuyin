@@ -14,11 +14,11 @@ public:
     SymbolKeyboardWindow(const SymbolKeyboardWindow&) = delete;
     SymbolKeyboardWindow& operator=(const SymbolKeyboardWindow&) = delete;
 
-    bool Create(HINSTANCE hInst);
+    bool Create(HINSTANCE hInst, HWND owner_hwnd = nullptr);
     void Destroy();
 
     void SetDarkTheme(bool dark);
-    void Show();
+    void Show(HWND owner_hwnd = nullptr);
     void Hide();
     bool IsVisible() const;
 
@@ -41,12 +41,15 @@ private:
     static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
     LRESULT HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam);
 
+    bool EnsureWindowForOwner(HWND owner_hwnd);
     void RebuildFonts();
     void ComputeLayout();
     void Paint(HDC hdc);
     int Scale(int px) const;
 
+    HINSTANCE hInst_ = nullptr;
     HWND hwnd_ = nullptr;
+    HWND owner_hwnd_ = nullptr;
     HFONT label_font_ = nullptr;
     HFONT symbol_font_ = nullptr;
     HFONT fixed_font_ = nullptr;

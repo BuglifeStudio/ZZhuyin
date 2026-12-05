@@ -4,6 +4,22 @@
 
 ---
 
+## [0.3.4] - 2026-12-05
+
+### 問題修正
+- **修正 Windows 11 Start Menu 搜尋列候選字視窗被遮擋的問題**：
+  - 於 [src/tsf/text_service.cpp](src/tsf/text_service.cpp) 新增 `ResolveHostOwnerHwnd()`，透過 `ITfContextView::GetWnd()`／`GetFocus()`／`GetActiveWindow()`／`GetForegroundWindow()` 取得同程序宿主頂層視窗（`GA_ROOT`）。
+  - 於 [src/tsf/candidate_wnd.cpp](src/tsf/candidate_wnd.cpp) 與 [src/tsf/symbol_wnd.cpp](src/tsf/symbol_wnd.cpp) 新增 `EnsureWindowForOwner()`，以宿主視窗作為 `hWndParent` 建立或重建 `WS_POPUP`，使候選字視窗與符號小鍵盤繼承 `SearchHost.exe` 等 Immersive 視窗的 Z-order 層級，不再被開始功能表蓋住；並補上 `WM_NCDESTROY` 清理與 `OnSetFocus` 的 `EndUIElement()`。
+- **修正重開機後偏好設定變回預設值的問題**：
+  - 修正 [src/tsf/update_checker_win.cpp](src/tsf/update_checker_win.cpp) `OpenSessionStateKey()`：先以 `REG_OPTION_NON_VOLATILE` 開啟／建立父機碼 `HKCU\Software\ZZhuyin`，再建立揮發性子機碼 `SessionState`，避免當父機碼尚未存在時被誤標為揮發性機碼而於重開機後清空設定。
+  - 強化 [src/tsf/config_reg.cpp](src/tsf/config_reg.cpp) `ConfigStore::Save()`：自動偵測並將誤建為揮發性的 `HKCU\Software\ZZhuyin` 重建為永久性機碼，並補上 `READ_CONTROL | WRITE_DAC` 存取權限以確保 AppContainer 讀取權限正常寫入。
+- **修正首次安裝後未自動加入系統「已安裝的鍵盤」清單的問題**：
+  - 修正 [installer/zzhuyin.iss](installer/zzhuyin.iss) `[Run]` 與 `[UninstallRun]` 區段中 Inno Setup 大括號跳脫語法（移除多餘的 `}}`），確保 PowerShell `Set-WinUserLanguageList` 指令正確執行。
+- **修正 `CandidateListUIElement::Update` 編譯錯誤**：
+  - 於 [src/tsf/ui_element.cpp](src/tsf/ui_element.cpp) 將 `view.highlight_index` 修正為 `view.selected_index`，並依 `view.page_start` 與 `view.has_selection` 換算分頁內索引。
+
+---
+
 ## [0.3.3] - 2026-12-05
 
 ### 新增與改進

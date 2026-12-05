@@ -13,7 +13,7 @@
 #include <vector>
 
 #ifndef ZZHUYIN_VERSION_STRING
-#define ZZHUYIN_VERSION_STRING "0.3.3"
+#define ZZHUYIN_VERSION_STRING "0.3.4"
 #endif
 #define ZZHUYIN_WIDEN_IMPL(x) L##x
 #define ZZHUYIN_WIDEN(x) ZZHUYIN_WIDEN_IMPL(x)
@@ -74,16 +74,37 @@ bool IsProcessAppContainer() {
 bool OpenSessionStateKey(REGSAM access, HKEY* out_key) {
     if (!out_key) return false;
     *out_key = nullptr;
-    return RegCreateKeyExW(
-        HKEY_CURRENT_USER,
-        kSessionStateSubKey,
+
+    // Always ensure the parent key HKCU\Software\ZZhuyin is created as NON-VOLATILE first.
+    // Calling RegCreateKeyExW(..., L"Software\\ZZhuyin\\SessionState", ..., REG_OPTION_VOLATILE)
+    // directly when the parent does not exist would mark HKCU\Software\ZZhuyin itself as volatile,
+    // causing all saved user preferences to vanish on reboot.
+    HKEY parent_key = nullptr;
+    if (RegCreateKeyExW(
+            HKEY_CURRENT_USER,
+            L"Software\\ZZhuyin",
+            0,
+            nullptr,
+            REG_OPTION_NON_VOLATILE,
+            KEY_CREATE_SUB_KEY | KEY_WOW64_64KEY,
+            nullptr,
+            &parent_key,
+            nullptr) != ERROR_SUCCESS || !parent_key) {
+        return false;
+    }
+
+    const LSTATUS st = RegCreateKeyExW(
+        parent_key,
+        L"SessionState",
         0,
         nullptr,
         REG_OPTION_VOLATILE,
         access | KEY_WOW64_64KEY,
         nullptr,
         out_key,
-        nullptr) == ERROR_SUCCESS;
+        nullptr);
+    RegCloseKey(parent_key);
+    return st == ERROR_SUCCESS;
 }
 
 void MarkSessionUpdateChecked() {

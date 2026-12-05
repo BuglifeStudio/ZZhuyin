@@ -16,14 +16,14 @@ public:
     CandidateWindow(const CandidateWindow&) = delete;
     CandidateWindow& operator=(const CandidateWindow&) = delete;
 
-    bool Create(HINSTANCE hInst);
+    bool Create(HINSTANCE hInst, HWND owner_hwnd = nullptr);
     void Destroy();
 
     void SetOrientation(zzhuyin::CandidateOrientation orientation);
     void SetFontSizePt(int font_size_pt);
     void SetDarkTheme(bool dark);
 
-    void Update(const CandidateView& view, const RECT& caret_rect);
+    void Update(const CandidateView& view, const RECT& caret_rect, HWND owner_hwnd = nullptr);
     void Hide();
 
     void SetSelectCallback(std::function<void(size_t page_offset)> cb) {
@@ -34,6 +34,7 @@ private:
     static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
     LRESULT HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam);
 
+    bool EnsureWindowForOwner(HWND owner_hwnd);
     void Paint(HDC hdc);
     void RebuildFont();
     SIZE ComputeLayout();
@@ -42,7 +43,9 @@ private:
     std::wstring FormatItemText(size_t index) const;
     std::wstring FormatFooterText() const;
 
+    HINSTANCE hInst_ = nullptr;
     HWND hwnd_ = nullptr;
+    HWND owner_hwnd_ = nullptr;
     HFONT font_ = nullptr;
     UINT dpi_ = 96;
     int font_size_pt_ = 12;

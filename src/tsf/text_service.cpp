@@ -264,6 +264,20 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* ptim, TfClientId tid, DWORD d
 
     InitOpenCloseCompartment();
     InitLangBar();
+    InitUIElementMgr();
+
+    // If a document already has focus when ActivateEx is called (common in Start Menu / UWP),
+    // bind active_context_ immediately so keystrokes and candidate positioning work on first key.
+    ITfDocumentMgr* focus_doc = nullptr;
+    if (SUCCEEDED(thread_mgr_->GetFocus(&focus_doc)) && focus_doc) {
+        focus_doc->GetTop(&active_context_);
+        focus_doc->Release();
+        if (active_context_) {
+            AttachContextDisabledSink(active_context_);
+            UpdatePasswordMode(active_context_);
+        }
+    }
+
     MaybeAutoCheckUpdateOnStartup(dwFlags);
 
     return S_OK;
@@ -280,6 +294,7 @@ STDMETHODIMP TextService::Deactivate() {
         active_context_ = nullptr;
     }
 
+    UninitUIElementMgr();
     UninitLangBar();
     UninitOpenCloseCompartment();
     symbol_wnd_.Destroy();
@@ -302,58 +317,77 @@ STDMETHODIMP TextService::Deactivate() {
 }
 
 bool TextService::InitDictionary() {
-    const auto dll_dir = GetModuleDirectory(g_hInst);
-    const auto win_dir = GetWindowsDirectoryPath();
-    const auto sys_dir = GetSystemDirectoryPath();
+    auto safe_exists = [](const std::filesystem::path& p) -> bool {
+        if (p.empty()) return false;
+        std::error_code ec;
+        return std::filesystem::exists(p, ec) && !ec;
+    };
 
-    auto try_load_imd = [&](const std::filesystem::path& imd_path) -> bool {
-        if (imd_path.empty() || !std::filesystem::exists(imd_path)) return false;
-        auto imd = std::make_unique<zzhuyin::ImechlexDictionary>();
-        if (!imd->LoadImechlex(imd_path)) return false;
+    try {
+        const auto dll_dir = GetModuleDirectory(g_hInst);
+        const auto win_dir = GetWindowsDirectoryPath();
+        const auto sys_dir = GetSystemDirectoryPath();
 
-        const std::vector<std::pair<std::filesystem::path, std::filesystem::path>> assoc_candidates = {
-            {dll_dir / L"lcptr.tbl", dll_dir / L"lcphrase.tbl"},
-            {dll_dir / L".." / L"lcptr.tbl", dll_dir / L".." / L"lcphrase.tbl"},
-            {dll_dir / L".." / L"targets" / L"lcptr.tbl", dll_dir / L".." / L"targets" / L"lcphrase.tbl"},
-            {sys_dir / L"lcptr.tbl", sys_dir / L"lcphrase.tbl"},
+        auto try_load_imd = [&](const std::filesystem::path& imd_path) -> bool {
+            if (!safe_exists(imd_path)) return false;
+            auto imd = std::make_unique<zzhuyin::ImechlexDictionary>();
+            if (!imd->LoadImechlex(imd_path)) return false;
+
+            const std::vector<std::pair<std::filesystem::path, std::filesystem::path>> assoc_candidates = {
+                {dll_dir / L"lcptr.tbl", dll_dir / L"lcphrase.tbl"},
+                {dll_dir / L".." / L"lcptr.tbl", dll_dir / L".." / L"lcphrase.tbl"},
+                {dll_dir / L".." / L"targets" / L"lcptr.tbl", dll_dir / L".." / L"targets" / L"lcphrase.tbl"},
+                {sys_dir / L"lcptr.tbl", sys_dir / L"lcphrase.tbl"},
+            };
+            for (const auto& [ptr_p, phr_p] : assoc_candidates) {
+                if (safe_exists(ptr_p) && safe_exists(phr_p)) {
+                    if (imd->LoadAssociateTables(ptr_p, phr_p)) break;
+                }
+            }
+            dict_ = std::move(imd);
+            return true;
         };
-        for (const auto& [ptr_p, phr_p] : assoc_candidates) {
-            if (!ptr_p.empty() && std::filesystem::exists(ptr_p) && std::filesystem::exists(phr_p)) {
-                if (imd->LoadAssociateTables(ptr_p, phr_p)) break;
+
+        auto try_load_zdict = [&](const std::filesystem::path& zdict_path) -> bool {
+            if (!safe_exists(zdict_path)) return false;
+            auto zd = std::make_unique<zzhuyin::ZDictDictionary>();
+            if (!zd->Load(zdict_path)) return false;
+            dict_ = std::move(zd);
+            return true;
+        };
+
+        // 1. Local IMTCPH.IMD in DLL directory (AppContainer-safe, no parent traversal first)
+        for (const auto& path : {
+                dll_dir / L"DICTS" / L"IMTCPH.IMD",
+                dll_dir / L"IMTCPH.IMD"}) {
+            if (try_load_imd(path)) return true;
+        }
+
+        // 2. Local standalone zzhuyin.zdict in DLL directory (standard installed layout)
+        for (const auto& path : {
+                dll_dir / L"zzhuyin.zdict",
+                dll_dir / L"DICTS" / L"zzhuyin.zdict"}) {
+            if (try_load_zdict(path)) return true;
+        }
+
+        // 3. Parent directory fallbacks (e.g. x86\zzhuyin_tsf.dll sharing ..\zzhuyin.zdict or dev layout)
+        for (const auto& path : {
+                dll_dir / L".." / L"zzhuyin.zdict",
+                dll_dir / L".." / L"DICTS" / L"IMTCPH.IMD",
+                dll_dir / L".." / L"targets" / L"DICTS" / L"IMTCPH.IMD"}) {
+            if (path.extension() == L".zdict") {
+                if (try_load_zdict(path)) return true;
+            } else {
+                if (try_load_imd(path)) return true;
             }
         }
-        dict_ = std::move(imd);
-        return true;
-    };
 
-    auto try_load_zdict = [&](const std::filesystem::path& zdict_path) -> bool {
-        if (zdict_path.empty() || !std::filesystem::exists(zdict_path)) return false;
-        auto zd = std::make_unique<zzhuyin::ZDictDictionary>();
-        if (!zd->Load(zdict_path)) return false;
-        dict_ = std::move(zd);
-        return true;
-    };
-
-    // 1. Local IMTCPH.IMD (100% Win7 compatible mode)
-    for (const auto& path : {
-            dll_dir / L"DICTS" / L"IMTCPH.IMD",
-            dll_dir / L"IMTCPH.IMD",
-            dll_dir / L".." / L"DICTS" / L"IMTCPH.IMD",
-            dll_dir / L".." / L"targets" / L"DICTS" / L"IMTCPH.IMD"}) {
-        if (try_load_imd(path)) return true;
-    }
-
-    // 2. Local standalone zzhuyin.zdict (open-source / bundled mode)
-    for (const auto& path : {
-            dll_dir / L"zzhuyin.zdict",
-            dll_dir / L"DICTS" / L"zzhuyin.zdict",
-            dll_dir / L".." / L"zzhuyin.zdict"}) {
-        if (try_load_zdict(path)) return true;
-    }
-
-    // 3. System Windows IME IMTCPH.IMD fallback
-    if (try_load_imd(win_dir / L"IME" / L"IMETC10" / L"DICTS" / L"IMTCPH.IMD")) {
-        return true;
+        // 4. System Windows IME IMTCPH.IMD fallback
+        if (try_load_imd(win_dir / L"IME" / L"IMETC10" / L"DICTS" / L"IMTCPH.IMD")) {
+            return true;
+        }
+    } catch (...) {
+        // Never allow filesystem or I/O exceptions to escape ActivateEx in AppContainer hosts
     }
 
     // Fallback to empty dictionary so engine_ always has a valid reference
@@ -592,6 +626,7 @@ STDMETHODIMP TextService::OnChange(REFGUID rguid) {
             if (engine_->IsNativeMode() != is_native) {
                 engine_->SetNativeMode(is_native);
                 candidate_wnd_.Hide();
+                EndUIElement();
                 if (active_context_) {
                     TerminateComposition(active_context_);
                 }
@@ -758,6 +793,126 @@ void TextService::UninitLangBar() {
     lang_bar_btn_ = nullptr;
 }
 
+void TextService::InitUIElementMgr() {
+    if (!thread_mgr_) return;
+
+    ITfThreadMgrEx* tm_ex = nullptr;
+    if (SUCCEEDED(thread_mgr_->QueryInterface(
+            IID_ITfThreadMgrEx, reinterpret_cast<void**>(&tm_ex))) && tm_ex) {
+        DWORD flags = 0;
+        if (SUCCEEDED(tm_ex->GetActiveFlags(&flags))) {
+            uielement_only_ = ((flags & TF_TMF_UIELEMENTENABLEDONLY) != 0);
+        }
+        tm_ex->Release();
+    }
+
+    thread_mgr_->QueryInterface(
+        IID_ITfUIElementMgr, reinterpret_cast<void**>(&ui_element_mgr_));
+}
+
+void TextService::UninitUIElementMgr() {
+    EndUIElement();
+    if (candidate_ui_element_) {
+        candidate_ui_element_->Release();
+        candidate_ui_element_ = nullptr;
+    }
+    if (ui_element_mgr_) {
+        ui_element_mgr_->Release();
+        ui_element_mgr_ = nullptr;
+    }
+}
+
+void TextService::UpdateUIElement(const CandidateView& view, ITfContext* context) {
+    if (!ui_element_mgr_) {
+        show_own_candidate_ui_ = !uielement_only_;
+        return;
+    }
+
+    if (!candidate_ui_element_) {
+        candidate_ui_element_ = new (std::nothrow) CandidateListUIElement();
+        if (!candidate_ui_element_) return;
+    }
+
+    ITfDocumentMgr* doc_mgr = nullptr;
+    if (context) {
+        context->GetDocumentMgr(&doc_mgr);
+    }
+    candidate_ui_element_->Update(view, doc_mgr);
+    if (doc_mgr) {
+        doc_mgr->Release();
+    }
+
+    if (ui_element_id_ == TF_INVALID_UIELEMENTID) {
+        BOOL show_own = uielement_only_ ? FALSE : TRUE;
+        if (SUCCEEDED(ui_element_mgr_->BeginUIElement(
+                candidate_ui_element_, &show_own, &ui_element_id_))) {
+            show_own_candidate_ui_ = (!uielement_only_) && (show_own != FALSE);
+        } else {
+            ui_element_id_ = TF_INVALID_UIELEMENTID;
+            show_own_candidate_ui_ = !uielement_only_;
+        }
+    }
+
+    if (ui_element_id_ != TF_INVALID_UIELEMENTID) {
+        ui_element_mgr_->UpdateUIElement(ui_element_id_);
+    }
+}
+
+void TextService::EndUIElement() {
+    if (ui_element_mgr_ && ui_element_id_ != TF_INVALID_UIELEMENTID) {
+        ui_element_mgr_->EndUIElement(ui_element_id_);
+    }
+    ui_element_id_ = TF_INVALID_UIELEMENTID;
+    if (candidate_ui_element_) {
+        candidate_ui_element_->SetShown(false);
+    }
+    show_own_candidate_ui_ = !uielement_only_;
+}
+
+HWND TextService::ResolveHostOwnerHwnd(ITfContext* context) const {
+    const DWORD cur_pid = GetCurrentProcessId();
+    auto normalize = [cur_pid](HWND hwnd) -> HWND {
+        if (!hwnd || !IsWindow(hwnd)) return nullptr;
+        DWORD pid = 0;
+        GetWindowThreadProcessId(hwnd, &pid);
+        if (pid != cur_pid) return nullptr;
+        HWND root = GetAncestor(hwnd, GA_ROOT);
+        if (root && IsWindow(root)) {
+            DWORD root_pid = 0;
+            GetWindowThreadProcessId(root, &root_pid);
+            if (root_pid == cur_pid) {
+                return root;
+            }
+        }
+        return hwnd;
+    };
+
+    if (context) {
+        ITfContextView* view = nullptr;
+        if (SUCCEEDED(context->GetActiveView(&view)) && view) {
+            HWND view_hwnd = nullptr;
+            if (SUCCEEDED(view->GetWnd(&view_hwnd))) {
+                if (HWND h = normalize(view_hwnd)) {
+                    view->Release();
+                    return h;
+                }
+            }
+            view->Release();
+        }
+    }
+
+    if (HWND h = normalize(GetFocus())) {
+        return h;
+    }
+    if (HWND h = normalize(GetActiveWindow())) {
+        return h;
+    }
+    if (HWND h = normalize(GetForegroundWindow())) {
+        return h;
+    }
+    return nullptr;
+}
+
 void TextService::ApplyPersistedConfig(const PersistedConfig& cfg) {
     const bool script_changed =
         (config_.engine.output_simplified != cfg.engine.output_simplified);
@@ -788,6 +943,7 @@ STDMETHODIMP TextService::OnSetFocus(ITfDocumentMgr* pdimFocus, ITfDocumentMgr* 
         ApplyPersistedConfig(ConfigStore::Load());
     }
     candidate_wnd_.Hide();
+    EndUIElement();
     symbol_wnd_.Hide();
 
     DetachContextDisabledSink();
@@ -811,6 +967,7 @@ STDMETHODIMP TextService::OnSetFocus(BOOL fForeground) {
             engine_->SetSymbolKeyboardActive(false);
         }
         candidate_wnd_.Hide();
+        EndUIElement();
         symbol_wnd_.Hide();
     }
     return S_OK;
@@ -966,6 +1123,7 @@ STDMETHODIMP TextService::OnPreservedKey(
         engine_->SetNativeMode(!engine_->IsNativeMode());
         engine_->Reset();
         candidate_wnd_.Hide();
+        EndUIElement();
         symbol_wnd_.Hide();
         if (ITfContext* ctx = pic ? pic : active_context_) {
             TerminateComposition(ctx);
@@ -1017,7 +1175,7 @@ void TextService::ApplyOutput(ITfContext* context, const zzhuyin::EngineOutput& 
     }
     if (out.symbol_keyboard_active) {
         if (!symbol_wnd_.IsVisible()) {
-            symbol_wnd_.Show();
+            symbol_wnd_.Show(ResolveHostOwnerHwnd(context ? context : active_context_));
         }
     } else {
         if (symbol_wnd_.IsVisible()) {
@@ -1188,23 +1346,70 @@ HRESULT TextService::ApplyOutputInEditSession(
         composition_ = nullptr;
     }
 
-    // 3. Update or hide floating candidate window
+    // 3. Update or hide floating candidate window & TSF UIElement
     if (out.candidates.active) {
-        RECT caret_rc{100, 100, 100, 124};
-        ITfContextView* view = nullptr;
-        if (SUCCEEDED(context->GetActiveView(&view)) && view) {
-            TF_SELECTION sel{};
-            ULONG fetched = 0;
-            if (SUCCEEDED(context->GetSelection(ec, TF_DEFAULT_SELECTION, 1, &sel, &fetched)) &&
-                fetched > 0 && sel.range) {
-                BOOL clipped = FALSE;
-                view->GetTextExt(ec, sel.range, &caret_rc, &clipped);
-                sel.range->Release();
+        UpdateUIElement(out.candidates, context);
+
+        if (show_own_candidate_ui_) {
+            RECT caret_rc{0, 0, 0, 0};
+            bool has_caret_rc = false;
+            HWND owner_hwnd = nullptr;
+
+            ITfContextView* view = nullptr;
+            if (SUCCEEDED(context->GetActiveView(&view)) && view) {
+                view->GetWnd(&owner_hwnd);
+                TF_SELECTION sel{};
+                ULONG fetched = 0;
+                if (SUCCEEDED(context->GetSelection(ec, TF_DEFAULT_SELECTION, 1, &sel, &fetched)) &&
+                    fetched > 0 && sel.range) {
+                    BOOL clipped = FALSE;
+                    if (SUCCEEDED(view->GetTextExt(ec, sel.range, &caret_rc, &clipped))) {
+                        if (caret_rc.left != 0 || caret_rc.top != 0 ||
+                            caret_rc.right != 0 || caret_rc.bottom != 0) {
+                            has_caret_rc = true;
+                        }
+                    }
+                    sel.range->Release();
+                }
+                view->Release();
             }
-            view->Release();
+
+            if (!owner_hwnd || !IsWindow(owner_hwnd)) {
+                owner_hwnd = ResolveHostOwnerHwnd(context);
+            }
+            if (!has_caret_rc) {
+                GUITHREADINFO gti{};
+                gti.cbSize = sizeof(gti);
+                if (GetGUIThreadInfo(GetCurrentThreadId(), &gti) && gti.hwndCaret) {
+                    RECT cr = gti.rcCaret;
+                    POINT tl{cr.left, cr.top};
+                    POINT br{cr.right, cr.bottom};
+                    ClientToScreen(gti.hwndCaret, &tl);
+                    ClientToScreen(gti.hwndCaret, &br);
+                    caret_rc = RECT{tl.x, tl.y, br.x, br.y};
+                    if (caret_rc.left != 0 || caret_rc.top != 0 ||
+                        caret_rc.right != 0 || caret_rc.bottom != 0) {
+                        has_caret_rc = true;
+                    }
+                }
+            }
+            if (!has_caret_rc && owner_hwnd && IsWindow(owner_hwnd)) {
+                RECT wr{};
+                if (GetWindowRect(owner_hwnd, &wr)) {
+                    caret_rc = RECT{wr.left + 16, wr.top + 8, wr.left + 16, wr.top + 32};
+                    has_caret_rc = true;
+                }
+            }
+            if (!has_caret_rc) {
+                caret_rc = RECT{100, 100, 100, 124};
+            }
+
+            candidate_wnd_.Update(out.candidates, caret_rc, owner_hwnd);
+        } else {
+            candidate_wnd_.Hide();
         }
-        candidate_wnd_.Update(out.candidates, caret_rc);
     } else {
+        EndUIElement();
         candidate_wnd_.Hide();
     }
 

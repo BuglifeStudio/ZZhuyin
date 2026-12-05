@@ -9,7 +9,7 @@ if(CMAKE_HOST_APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     endif()
 endif()
 
-project(ZZhuyin VERSION 0.3.3 LANGUAGES CXX)
+project(ZZhuyin VERSION 0.3.4 LANGUAGES CXX)
 
 if(MSVC)
     # Statically link MSVC runtime (/MT in Release, /MTd in Debug) so zzhuyin_tsf.dll
@@ -408,6 +408,7 @@ if(WIN32)
         src/tsf/lang_bar.cpp
         src/tsf/config_reg.cpp
         src/tsf/settings_dlg.cpp
+        src/tsf/ui_element.cpp
         src/tsf/update_checker_win.cpp
         src/tsf/zzhuyin_tsf.def
         src/tsf/zzhuyin_tsf.rc
