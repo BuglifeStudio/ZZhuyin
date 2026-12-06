@@ -7,6 +7,9 @@
 ## [0.3.5] - 2026-12-06
 
 ### 新增與改進
+- **Windows 版外觀主題新增「跟隨系統 (System)」並設為預設值**：
+  - 於 [src/tsf/config_reg.h](src/tsf/config_reg.h) 與 [src/tsf/config_reg.cpp](src/tsf/config_reg.cpp) 實作 `IsSystemDarkTheme()`／`ResolveDarkTheme()`，讀取 Windows `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize\AppsUseLightTheme` 並持久化 `ThemeMode`（預設為 `ThemeMode::System`，並向下相容舊版 `DarkTheme` 機碼）。
+  - 於 [src/tsf/settings_dlg.cpp](src/tsf/settings_dlg.cpp) 外觀主題選單加入「跟隨系統 (System)」，切換主題、重設預設值與匯入 YAML 設定檔時皆即時同步解析系統深淺色主題。
 - **工作列輸入狀態圖示升級為 64×64 高解析度並改回 `ㄅ`**：
   - 於 [src/tsf/lang_bar.cpp](src/tsf/lang_bar.cpp) 將 `RenderModeIcon` 畫布由 `32×32` 提升至 `64×64`（含外框、內緣與全形角標等比例放大，字級 `-46` 粗體並強化對比），在高 DPI 工作列下縮放更清晰。
   - 將繁體中文模式圖示與文字由 `繁` 改回 **`ㄅ`**（簡體維持 `簡`、英文維持 `英`）。

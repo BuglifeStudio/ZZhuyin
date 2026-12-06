@@ -124,6 +124,7 @@ int main() {
         in_cfg.engine.output_simplified = true;
         in_cfg.engine.orientation = zzhuyin::CandidateOrientation::Horizontal;
         in_cfg.ui.font_size_pt = 16;
+        in_cfg.ui.theme_mode = zzhuyin::ThemeMode::Dark;
         in_cfg.ui.dark_theme = true;
 
         if (!zzhuyin::tsf::ConfigStore::Save(in_cfg, kTestKey)) {
@@ -138,12 +139,19 @@ int main() {
                 !out_cfg.engine.output_simplified ||
                 out_cfg.engine.orientation != zzhuyin::CandidateOrientation::Horizontal ||
                 out_cfg.ui.font_size_pt != 16 ||
+                out_cfg.ui.theme_mode != zzhuyin::ThemeMode::Dark ||
                 !out_cfg.ui.dark_theme) {
                 std::cerr << "ConfigStore round-trip mismatch\n";
                 ok = false;
             }
         }
         RegDeleteTreeW(HKEY_CURRENT_USER, kTestKey);
+
+        const auto default_cfg = zzhuyin::tsf::ConfigStore::Load(L"Software\\ZZhuyin_NonExistent_UnitTest");
+        if (default_cfg.ui.theme_mode != zzhuyin::ThemeMode::System) {
+            std::cerr << "Default theme_mode must be ThemeMode::System\n";
+            ok = false;
+        }
 
         // Verify YAML export/import round-trip
         in_cfg.engine.default_native_mode = false;

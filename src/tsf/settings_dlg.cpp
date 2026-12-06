@@ -799,7 +799,14 @@ void LoadConfigIntoUi(SettingsApp& app) {
     SendMessageW(app.cmb_font_size, CB_SETCURSEL, font_idx, 0);
     SendMessageW(app.cmb_orientation, CB_SETCURSEL,
                  app.cfg.engine.orientation == zzhuyin::CandidateOrientation::Vertical ? 0 : 1, 0);
-    SendMessageW(app.cmb_theme, CB_SETCURSEL, app.cfg.ui.dark_theme ? 1 : 0, 0);
+    int theme_idx = 0;
+    switch (app.cfg.ui.theme_mode) {
+        case zzhuyin::ThemeMode::Light:  theme_idx = 1; break;
+        case zzhuyin::ThemeMode::Dark:   theme_idx = 2; break;
+        case zzhuyin::ThemeMode::System:
+        default:                         theme_idx = 0; break;
+    }
+    SendMessageW(app.cmb_theme, CB_SETCURSEL, theme_idx, 0);
     SendMessageW(app.chk_associate, BM_SETCHECK,
                  app.cfg.engine.prompt_associate_phrase ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(app.chk_ignore_capslock, BM_SETCHECK,
@@ -928,6 +935,7 @@ void BuildControls(SettingsApp& app) {
         app.S(172), app.S(214), app.S(160), app.S(120),
         parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdCmbTheme)), app.hInst, nullptr);
     ApplyFont(app.cmb_theme, app.font);
+    SendMessageW(app.cmb_theme, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"跟隨系統 (System)"));
     SendMessageW(app.cmb_theme, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"淺色主題 (Light)"));
     SendMessageW(app.cmb_theme, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"深色主題 (Dark)"));
     app.tab0_ctrls.push_back(app.cmb_theme);
@@ -1223,8 +1231,15 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                 return 0;
             }
             if (id == kIdCmbTheme && code == CBN_SELCHANGE) {
-                app->cfg.ui.dark_theme =
-                    (SendMessageW(app->cmb_theme, CB_GETCURSEL, 0, 0) == 1);
+                const LRESULT sel = SendMessageW(app->cmb_theme, CB_GETCURSEL, 0, 0);
+                if (sel == 1) {
+                    app->cfg.ui.theme_mode = zzhuyin::ThemeMode::Light;
+                } else if (sel == 2) {
+                    app->cfg.ui.theme_mode = zzhuyin::ThemeMode::Dark;
+                } else {
+                    app->cfg.ui.theme_mode = zzhuyin::ThemeMode::System;
+                }
+                app->cfg.ui.dark_theme = ConfigStore::ResolveDarkTheme(app->cfg.ui);
                 ApplyThemeToMainWindow(*app);
                 return 0;
             }
@@ -1264,7 +1279,9 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                 if (MessageBoxW(hwnd, L"確定要還原全部設定為預設值嗎？", L"Z注音 設定",
                                 MB_YESNO | MB_ICONQUESTION) == IDYES) {
                     app->cfg = PersistedConfig{};
+                    app->cfg.ui.dark_theme = ConfigStore::ResolveDarkTheme(app->cfg.ui);
                     LoadConfigIntoUi(*app);
+                    ApplyThemeToMainWindow(*app);
                 }
                 return 0;
             }
@@ -1309,8 +1326,10 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                 if (GetOpenFileNameW(&ofn)) {
                     PersistedConfig imported{};
                     if (ConfigStore::ImportYamlFile(file_buf, imported)) {
+                        imported.ui.dark_theme = ConfigStore::ResolveDarkTheme(imported.ui);
                         app->cfg = imported;
                         LoadConfigIntoUi(*app);
+                        ApplyThemeToMainWindow(*app);
                         MessageBoxW(hwnd, L"設定檔已匯入，請按「確認」以套用並儲存設定。", L"Z注音 設定", MB_OK | MB_ICONINFORMATION);
                     } else {
                         MessageBoxW(hwnd, L"無法讀取或解析設定檔，請確認為有效的 YAML 設定檔。", L"Z注音 設定", MB_OK | MB_ICONERROR);
@@ -1336,6 +1355,7 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                 return 0;
             }
             if (id == kIdBtnOk && code == BN_CLICKED) {
+                app->cfg.ui.dark_theme = ConfigStore::ResolveDarkTheme(app->cfg.ui);
                 ConfigStore::Save(app->cfg);
                 if (app->on_saved) {
                     app->on_saved(app->cfg);

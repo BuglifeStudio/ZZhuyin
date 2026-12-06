@@ -114,10 +114,37 @@ bool OpenOrCreatePersistentKey(const wchar_t* sub_key, HKEY* out_key) {
 
 } // namespace
 
+bool ConfigStore::IsSystemDarkTheme() {
+    HKEY hKey = nullptr;
+    if (RegOpenKeyExW(
+            HKEY_CURRENT_USER,
+            L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+            0,
+            KEY_READ | KEY_WOW64_64KEY,
+            &hKey) != ERROR_SUCCESS || !hKey) {
+        return false;
+    }
+    DWORD apps_use_light = 1;
+    const bool has_val = ReadDword(hKey, L"AppsUseLightTheme", apps_use_light);
+    RegCloseKey(hKey);
+    return has_val && (apps_use_light == 0);
+}
+
+bool ConfigStore::ResolveDarkTheme(const UiConfig& ui) {
+    switch (ui.theme_mode) {
+        case ThemeMode::Light:  return false;
+        case ThemeMode::Dark:   return true;
+        case ThemeMode::System:
+        default:                return IsSystemDarkTheme();
+    }
+}
+
 PersistedConfig ConfigStore::Load(const wchar_t* sub_key) {
     PersistedConfig cfg{};
+    cfg.ui.theme_mode = ThemeMode::System;
     HKEY hKey = nullptr;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, sub_key, 0, KEY_READ | KEY_WOW64_64KEY, &hKey) != ERROR_SUCCESS) {
+        cfg.ui.dark_theme = ResolveDarkTheme(cfg.ui);
         return cfg;
     }
 
@@ -171,9 +198,12 @@ PersistedConfig ConfigStore::Load(const wchar_t* sub_key) {
         cfg.ui.font_size_pt = std::clamp(
             static_cast<int>(v), UiConfig::kMinFontSizePt, UiConfig::kMaxFontSizePt);
     }
-    if (ReadDword(hKey, L"DarkTheme", v)) {
-        cfg.ui.dark_theme = (v != 0);
+    if (ReadDword(hKey, L"ThemeMode", v) && v <= 2) {
+        cfg.ui.theme_mode = static_cast<zzhuyin::ThemeMode>(v);
+    } else if (ReadDword(hKey, L"DarkTheme", v)) {
+        cfg.ui.theme_mode = (v != 0) ? zzhuyin::ThemeMode::Dark : zzhuyin::ThemeMode::Light;
     }
+    cfg.ui.dark_theme = ResolveDarkTheme(cfg.ui);
 
     RegCloseKey(hKey);
     return cfg;
@@ -205,7 +235,8 @@ bool ConfigStore::Save(const PersistedConfig& cfg, const wchar_t* sub_key) {
         hKey, L"FontSizePt",
         static_cast<DWORD>(std::clamp(
             cfg.ui.font_size_pt, UiConfig::kMinFontSizePt, UiConfig::kMaxFontSizePt)));
-    ok &= WriteDword(hKey, L"DarkTheme", cfg.ui.dark_theme ? 1u : 0u);
+    ok &= WriteDword(hKey, L"ThemeMode", static_cast<DWORD>(cfg.ui.theme_mode));
+    ok &= WriteDword(hKey, L"DarkTheme", ResolveDarkTheme(cfg.ui) ? 1u : 0u);
 
     GrantAppContainerReadAccess(hKey);
     RegCloseKey(hKey);

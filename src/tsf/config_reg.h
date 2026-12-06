@@ -17,6 +17,9 @@ public:
     static PersistedConfig Load(const wchar_t* sub_key = kDefaultSubKey);
     static bool Save(const PersistedConfig& cfg, const wchar_t* sub_key = kDefaultSubKey);
 
+    static bool IsSystemDarkTheme();
+    static bool ResolveDarkTheme(const UiConfig& ui);
+
     static std::string ToYaml(const PersistedConfig& cfg);
     static bool FromYaml(const std::string& yaml_text, PersistedConfig& out_cfg);
 
