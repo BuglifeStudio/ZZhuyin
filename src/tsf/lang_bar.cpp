@@ -279,7 +279,7 @@ STDMETHODIMP LangBarButton::OnMenuSelect(UINT wID) {
 }
 
 HICON LangBarButton::RenderModeIcon(bool is_native, bool is_full_shape, bool is_simplified) {
-    constexpr int kSize = 32;
+    constexpr int kSize = 64;
 
     BITMAPV5HEADER bi{};
     bi.bV5Size        = sizeof(bi);
@@ -307,7 +307,7 @@ HICON LangBarButton::RenderModeIcon(bool is_native, bool is_full_shape, bool is_
     }
 
     // Mode keycap tile silhouettes (clearly separated from the deep-teal "Z" brand profile icon):
-    // - Traditional Chinese: Teal / Ice-Ivory with "繁"
+    // - Traditional Chinese: Teal / Ice-Ivory with "ㄅ"
     // - Simplified Chinese:  Warm Terracotta / Cream with "簡"
     // - English (Half-shape): Light Slate with dark "英"
     // - English (Full-shape): Inverted Deep Slate with bright Amber rim & cream "英" + corner dot
@@ -336,14 +336,18 @@ HICON LangBarButton::RenderModeIcon(bool is_native, bool is_full_shape, bool is_
         inner_bg     = 0xFFF0FDFAu; // Crisp Ice-Ivory
     }
 
-    const int rim_thickness = english_full_shape ? 2 : 1;
+    const int outer_thickness = 4;
+    const int rim_thickness = english_full_shape ? 4 : 2;
     for (int y = 0; y < kSize; ++y) {
         for (int x = 0; x < kSize; ++x) {
             uint32_t col = inner_bg;
-            if (x < 2 || x >= kSize - 2 || y < 2 || y >= kSize - 2) {
+            if (x < outer_thickness || x >= kSize - outer_thickness ||
+                y < outer_thickness || y >= kSize - outer_thickness) {
                 col = outer_border;
-            } else if (x < 2 + rim_thickness || x >= kSize - 2 - rim_thickness ||
-                       y < 2 + rim_thickness || y >= kSize - 2 - rim_thickness) {
+            } else if (x < outer_thickness + rim_thickness ||
+                       x >= kSize - outer_thickness - rim_thickness ||
+                       y < outer_thickness + rim_thickness ||
+                       y >= kSize - outer_thickness - rim_thickness) {
                 col = inner_rim;
             }
             pixels[y * kSize + x] = col;
@@ -353,7 +357,7 @@ HICON LangBarButton::RenderModeIcon(bool is_native, bool is_full_shape, bool is_
     HGDIOBJ old_bmp = SelectObject(mem_dc, color_bmp);
 
     LOGFONTW lf{};
-    lf.lfHeight = -22;
+    lf.lfHeight = -46;
     lf.lfWeight = FW_BOLD;
     lf.lfCharSet = DEFAULT_CHARSET;
     lf.lfQuality = ANTIALIASED_QUALITY;
@@ -363,27 +367,27 @@ HICON LangBarButton::RenderModeIcon(bool is_native, bool is_full_shape, bool is_
 
     SetBkMode(mem_dc, TRANSPARENT);
 
-    const wchar_t* glyph = !is_native ? L"英" : (simplified_native ? L"簡" : L"繁");
-    RECT rc{0, -1, kSize, kSize - 1};
+    const wchar_t* glyph = !is_native ? L"英" : (simplified_native ? L"簡" : L"ㄅ");
+    RECT rc{0, -2, kSize, kSize - 2};
 
-    // Main bold glyph:
+    // Main bold glyph (high-contrast strokes for crisp HiDPI taskbar downsampling):
     // - Traditional: Deep Teal
-    // - Simplified:  Burnt Orange
-    // - English Half: Charcoal Slate
+    // - Simplified:  Deep Terracotta
+    // - English Half: Deep Charcoal Slate
     // - English Full: Warm Cream-White on Deep Slate
     const COLORREF glyph_color = english_full_shape
         ? RGB(254, 243, 199)
         : (!is_native
-            ? RGB(51, 65, 85)
-            : (simplified_native ? RGB(194, 65, 12) : RGB(15, 118, 110)));
+            ? RGB(30, 41, 59)
+            : (simplified_native ? RGB(154, 52, 18) : RGB(13, 94, 88)));
     SetTextColor(mem_dc, glyph_color);
     DrawTextW(mem_dc, glyph, 1, &rc, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
 
     // Contrasting corner badge at bottom-right inside the tile when Full-Shape is active
     if (is_full_shape) {
         const uint32_t dot_color = simplified_native ? 0xFF0D9488u : 0xFFF59E0Bu;
-        const int dot_start = kSize - 9;
-        const int dot_end   = kSize - 3;
+        const int dot_start = kSize - 18;
+        const int dot_end   = kSize - 6;
         for (int y = dot_start; y < dot_end; ++y) {
             for (int x = dot_start; x < dot_end; ++x) {
                 pixels[y * kSize + x] = dot_color;
@@ -426,7 +430,7 @@ STDMETHODIMP LangBarButton::GetText(BSTR* pbstrText) {
     const bool native = cb_.is_native ? cb_.is_native() : true;
     const bool full   = cb_.is_full_shape ? cb_.is_full_shape() : false;
     const bool simp   = IsSimplified(cb_);
-    const wchar_t* text = !native ? (full ? L"英全" : L"英") : (simp ? L"簡" : L"繁");
+    const wchar_t* text = !native ? (full ? L"英全" : L"英") : (simp ? L"簡" : L"ㄅ");
     *pbstrText = SysAllocString(text);
     return *pbstrText ? S_OK : E_OUTOFMEMORY;
 }

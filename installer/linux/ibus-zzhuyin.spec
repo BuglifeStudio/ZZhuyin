@@ -1,5 +1,5 @@
 Name:           ibus-zzhuyin
-Version:        0.3.4
+Version:        0.3.5
 Release:        1%{?dist}
 Summary:        Traditional Windows 7 style Zhuyin (Bopomofo) input method for IBus
 
@@ -75,6 +75,9 @@ fi
 %{_datadir}/icons/hicolor/scalable/status/zzhuyin-en.svg
 
 %changelog
+* Sun Dec 06 2026 ZZhuyin Contributors <https://github.com/zack709/ZZhuyin> - 0.3.5-1
+- Fix fresh Windows keyboard list registration order, add installer/uninstall icons, and upgrade taskbar icon to 64x64 with ㄅ glyph
+
 * Sat Dec 05 2026 ZZhuyin Contributors <https://github.com/zack709/ZZhuyin> - 0.3.4-1
 - Fix Start Menu candidate/symbol window Z-order, volatile registry key reboot reset, and installer keyboard registration
 

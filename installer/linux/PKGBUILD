@@ -1,6 +1,6 @@
 # Maintainer: ZZhuyin Contributors <https://github.com/zack709/ZZhuyin>
 pkgname=ibus-zzhuyin
-pkgver=0.3.4
+pkgver=0.3.5
 pkgrel=1
 pkgdesc="Traditional Windows 7 style Zhuyin (Bopomofo) input method for IBus"
 arch=('x86_64' 'aarch64')

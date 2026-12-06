@@ -2,16 +2,16 @@
 ; Supports building separate x64, arm64, and x86 installers via /DArch=x64, /DArch=arm64, or /DArch=x86
 ;
 ; Example:
-;   iscc /DArch=x64 /DAppVersion=0.3.4 /DBuildDir=..\build-release /DZDictFile=..\dist\zzhuyin.zdict /O..\dist installer\zzhuyin.iss
-;   iscc /DArch=arm64 /DAppVersion=0.3.4 /DBuildDir=..\build-release-arm64 /DZDictFile=..\dist\zzhuyin.zdict /O..\dist installer\zzhuyin.iss
-;   iscc /DArch=x86 /DAppVersion=0.3.4 /DBuildDir=..\build-release-x86 /DZDictFile=..\dist\zzhuyin.zdict /O..\dist installer\zzhuyin.iss
+;   iscc /DArch=x64 /DAppVersion=0.3.5 /DBuildDir=..\build-release /DZDictFile=..\dist\zzhuyin.zdict /O..\dist installer\zzhuyin.iss
+;   iscc /DArch=arm64 /DAppVersion=0.3.5 /DBuildDir=..\build-release-arm64 /DZDictFile=..\dist\zzhuyin.zdict /O..\dist installer\zzhuyin.iss
+;   iscc /DArch=x86 /DAppVersion=0.3.5 /DBuildDir=..\build-release-x86 /DZDictFile=..\dist\zzhuyin.zdict /O..\dist installer\zzhuyin.iss
 
 #ifndef Arch
   #define Arch "x64"
 #endif
 
 #ifndef AppVersion
-  #define AppVersion "0.3.4"
+  #define AppVersion "0.3.5"
 #endif
 
 #ifndef BuildDir
@@ -74,6 +74,8 @@ PrivilegesRequired=admin
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\src\tsf\zzhuyin.ico
+UninstallDisplayIcon={app}\zzhuyin_tsf.dll,0
 #if Arch == "x64"
 UninstallDisplayName={#AppName} (x64/x86)
 #else
@@ -89,18 +91,18 @@ Source: "{#BuildDir}\zzhuyin_tsf.dll"; DestDir: "{app}"; Flags: ignoreversion re
 #if Arch == "x64"
 Source: "{#BuildDirX86}\zzhuyin_tsf.dll"; DestDir: "{app}\x86"; Flags: ignoreversion restartreplace uninsrestartdelete
 #endif
-Source: "{#ZDictFile}"; DestDir: "{app}"; DestName: "zzhuyin.zdict"; Flags: ignoreversion
+Source: "{#ZDictFile}"; DestDir: "{app}"; DestName: "zzhuyin.zdict"; Flags: ignoreversion; AfterInstall: RegisterTsfDlls
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\CHANGELOG.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Run]
-; Add ZZhuyin TIP to the logged-in user's Windows 10/11 keyboard list (TSF DLLs are registered in CurStepChanged(ssPostInstall))
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""$t='{#TipId}'; $l=Get-WinUserLanguageList; $z=$l | Where-Object {{$_.LanguageTag -like 'zh-Hant*' -or $_.LanguageTag -eq 'zh-TW'} | Select-Object -First 1; if (-not $z) {{ $z=$l | Where-Object {{$_.LanguageTag -like 'zh*'} | Select-Object -First 1 }; if ($z -and -not ($z.InputMethodTips -contains $t)) {{ $z.InputMethodTips.Add($t); Set-WinUserLanguageList $l -Force -WarningAction SilentlyContinue }"""; StatusMsg: "正在將 Z注音 加入系統鍵盤清單..."; Flags: runhidden waituntilterminated runasoriginaluser
+; Add ZZhuyin TIP to the logged-in user's Windows 10/11 keyboard list (TSF DLLs are registered in RegisterTsfDlls during [Files], before [Run])
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""$t='{#TipId}'; $l=Get-WinUserLanguageList; $z=$l | Where-Object {{$_.LanguageTag -like 'zh-Hant*' -or $_.LanguageTag -eq 'zh-TW'} | Select-Object -First 1; if (-not $z) {{ $z=$l | Where-Object {{$_.LanguageTag -like 'zh*'} | Select-Object -First 1 }; if ($z -and -not ($z.InputMethodTips -contains $t)) {{ $z.InputMethodTips.Add($t); Set-WinUserLanguageList $l -Force -WarningAction SilentlyContinue }"""; StatusMsg: "正在將 Z注音 加入系統鍵盤清單..."; Flags: runhidden waituntilterminated runasoriginaluser
 
 [UninstallRun]
 ; Remove ZZhuyin TIP from all entries in the user's keyboard list
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""$t='{#TipId}'; $l=Get-WinUserLanguageList; $changed=$false; foreach ($z in $l) {{ if ($z.InputMethodTips -contains $t) {{ [void]$z.InputMethodTips.Remove($t); $changed=$true } }; if ($changed) {{ Set-WinUserLanguageList $l -Force -WarningAction SilentlyContinue }"""; RunOnceId: "RemoveZZhuyinTip"; Flags: runhidden waituntilterminated
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""$t='{#TipId}'; $l=Get-WinUserLanguageList; $changed=$false; foreach ($z in $l) {{ if ($z.InputMethodTips -contains $t) {{ [void]$z.InputMethodTips.Remove($t); $changed=$true } }; if ($changed) {{ Set-WinUserLanguageList $l -Force -WarningAction SilentlyContinue }"""; RunOnceId: "RemoveZZhuyinTip"; Flags: runhidden waituntilterminated
 #if Arch == "x64"
 ; Unregister 32-bit TSF COM server
 Filename: "{syswow64}\regsvr32.exe"; Parameters: "/u /s ""{app}\x86\zzhuyin_tsf.dll"""; RunOnceId: "UnregZZhuyinDllX86"; Flags: runhidden waituntilterminated
@@ -112,7 +114,7 @@ Filename: "{sys}\regsvr32.exe"; Parameters: "/u /s ""{app}\zzhuyin_tsf.dll"""; R
 const
   TipProfileRegKey = 'SOFTWARE\Microsoft\CTF\TIP\{8E4A7C31-2B5D-4F19-9A63-7D1E4B8C2A01}\LanguageProfile\0x00000404\{8E4A7C31-2B5D-4F19-9A63-7D1E4B8C2A02}';
 
-procedure CurStepChanged(CurStep: TSetupStep);
+procedure RegisterTsfDlls;
 var
   RegSvrPath: string;
   DllPath: string;
@@ -123,9 +125,6 @@ var
   ResultCodeX86: Integer;
 #endif
 begin
-  if CurStep <> ssPostInstall then
-    Exit;
-
 #if Arch == "x64"
   // Register 32-bit compatibility DLL first so the 64-bit DLL remains the primary TIP IconFile owner.
   RegSvrX86Path := ExpandConstant('{syswow64}\regsvr32.exe');
