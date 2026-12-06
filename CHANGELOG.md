@@ -4,6 +4,21 @@
 
 ---
 
+## [0.3.5] - 2026-12-06
+
+### 新增與改進
+- **工作列輸入狀態圖示升級為 64×64 高解析度並改回 `ㄅ`**：
+  - 於 [src/tsf/lang_bar.cpp](src/tsf/lang_bar.cpp) 將 `RenderModeIcon` 畫布由 `32×32` 提升至 `64×64`（含外框、內緣與全形角標等比例放大，字級 `-46` 粗體並強化對比），在高 DPI 工作列下縮放更清晰。
+  - 將繁體中文模式圖示與文字由 `繁` 改回 **`ㄅ`**（簡體維持 `簡`、英文維持 `英`）。
+- **補上安裝程式與「新增或移除程式」圖示**：
+  - 於 [installer/zzhuyin.iss](installer/zzhuyin.iss) 新增 `SetupIconFile=..\src\tsf\zzhuyin.ico` 與 `UninstallDisplayIcon={app}\zzhuyin_tsf.dll,0`，使安裝檔與 Windows「已安裝的應用程式」清單正確顯示 Z注音 圖示。
+
+### 問題修正
+- **修正全新 Windows 環境首次安裝後未自動出現在「已安裝的鍵盤」清單的問題**：
+  - 於 [installer/zzhuyin.iss](installer/zzhuyin.iss) 將 `regsvr32` 註冊邏輯改由 `[Files]` 的 `AfterInstall: RegisterTsfDlls` 觸發（取代原本晚於 `[Run]` 執行的 `CurStepChanged(ssPostInstall)`），確保 `[Run]` 執行 `{sys}\WindowsPowerShell\v1.0\powershell.exe` `Set-WinUserLanguageList` 時 TSF TIP 已完成註冊。
+
+---
+
 ## [0.3.4] - 2026-12-05
 
 ### 問題修正
