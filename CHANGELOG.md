@@ -4,6 +4,22 @@
 
 ---
 
+## [0.3.6] - 2026-12-07
+
+### 新增與改進
+- **macOS (IMK) 與 Linux (IBus / GTK4) 補齊「關於」分頁與自動／手動檢查更新功能**：
+  - **共用模組擴充**（[src/shared/update_checker.h](src/shared/update_checker.h)、[src/shared/update_checker.cpp](src/shared/update_checker.cpp)）：新增 `FormatDisplayVersion` 與 HTTP/1.1 回應及 `Transfer-Encoding: chunked` 解碼 `ExtractHttpResponseBody`。
+  - **macOS (IMK / AppKit)**：
+    - 新增 [src/macos/MacUpdateChecker.h](src/macos/MacUpdateChecker.h) / [src/macos/MacUpdateChecker.mm](src/macos/MacUpdateChecker.mm)，透過原生 `NSURLSession` 檢查 GitHub Releases、透過 `NSWorkspace` 開啟預設瀏覽器，並於 [src/macos/ZZhuyinInputController.mm](src/macos/ZZhuyinInputController.mm) `activateServer:` 觸發開機單次自動檢查（依 `kern.boottime` 與 `NSUserDefaults` 記錄，無網路 5 分鐘冷卻重試）。
+    - 於 [src/macos/MacSettingsWindow.mm](src/macos/MacSettingsWindow.mm) 新增「關於」分頁與「檢查更新」按鈕。
+  - **Linux (IBus / GTK4)**：
+    - 新增 [src/linux/LinuxUpdateState.h](src/linux/LinuxUpdateState.h) / [src/linux/LinuxUpdateState.cpp](src/linux/LinuxUpdateState.cpp) 與 [src/linux/LinuxUpdateChecker.h](src/linux/LinuxUpdateChecker.h) / [src/linux/LinuxUpdateChecker.cpp](src/linux/LinuxUpdateChecker.cpp)，使用 `gio-2.0` TLS（並提供 `curl` 備援）查詢 GitHub Releases，透過 `/proc/sys/kernel/random/boot_id` 與 `$XDG_RUNTIME_DIR/zzhuyin-update-check.state` 控制每次開機單次自動檢查。
+    - 於 [src/linux/ZZhuyinIBusEngine.cpp](src/linux/ZZhuyinIBusEngine.cpp) `OnEnable` 觸發背景自動檢查，並於 [src/linux/setup/main.cpp](src/linux/setup/main.cpp) 新增「關於」分頁、「檢查更新」按鈕與 `--notify-update` 原生 GTK4 更新提示視窗。
+  - 擴充 [tests/test_update_checker.cpp](tests/test_update_checker.cpp)，新增版本格式化、HTTP chunked/plain 解析與 Linux boot session 狀態機測試。
+- **新增專案開發規範 [AGENTS.md](AGENTS.md)**：明訂凡涉及 UI 或使用者互動的功能皆須同步實作於 Windows (TSF)、macOS (IMK) 與 Linux (IBus/GTK4) 三平台。
+
+---
+
 ## [0.3.5] - 2026-12-06
 
 ### 新增與改進

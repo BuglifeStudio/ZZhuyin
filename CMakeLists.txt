@@ -9,7 +9,7 @@ if(CMAKE_HOST_APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     endif()
 endif()
 
-project(ZZhuyin VERSION 0.3.5 LANGUAGES CXX)
+project(ZZhuyin VERSION 0.3.6 LANGUAGES CXX)
 
 if(MSVC)
     # Statically link MSVC runtime (/MT in Release, /MTd in Debug) so zzhuyin_tsf.dll
@@ -63,6 +63,7 @@ add_library(zzhuyin_linux_common STATIC
     src/linux/LinuxPanelState.cpp
     src/linux/LinuxIpc.cpp
     src/linux/LinuxUiModels.cpp
+    src/linux/LinuxUpdateState.cpp
 )
 
 target_link_libraries(zzhuyin_linux_common PUBLIC zzhuyin_core zzhuyin_shared)
@@ -140,6 +141,7 @@ if(UNIX AND NOT APPLE)
                 add_executable(ibus-engine-zzhuyin
                     src/linux/main.cpp
                     src/linux/ZZhuyinIBusEngine.cpp
+                    src/linux/LinuxUpdateChecker.cpp
                 )
                 target_compile_definitions(ibus-engine-zzhuyin PRIVATE
                     ZZHUYIN_VERSION_STRING="${PROJECT_VERSION}"
@@ -172,6 +174,10 @@ if(UNIX AND NOT APPLE)
             if(GTK4_FOUND)
                 add_executable(ibus-setup-zzhuyin
                     src/linux/setup/main.cpp
+                    src/linux/LinuxUpdateChecker.cpp
+                )
+                target_compile_definitions(ibus-setup-zzhuyin PRIVATE
+                    ZZHUYIN_VERSION_STRING="${PROJECT_VERSION}"
                 )
                 target_include_directories(ibus-setup-zzhuyin PRIVATE
                     ${GTK4_INCLUDE_DIRS}
@@ -302,6 +308,10 @@ if(APPLE)
         src/macos/MacSymbolPanel.mm
         src/macos/MacModeIcon.mm
         src/macos/MacSettingsWindow.mm
+        src/macos/MacUpdateChecker.mm
+    )
+    target_compile_definitions(zzhuyin_macos_bridge PRIVATE
+        ZZHUYIN_VERSION_STRING="${PROJECT_VERSION}"
     )
     target_link_libraries(zzhuyin_macos_bridge PUBLIC
         zzhuyin_core
@@ -318,6 +328,7 @@ if(APPLE)
         src/macos/MacSymbolPanel.mm
         src/macos/MacModeIcon.mm
         src/macos/MacSettingsWindow.mm
+        src/macos/MacUpdateChecker.mm
         PROPERTIES COMPILE_OPTIONS "-fobjc-arc"
     )
 

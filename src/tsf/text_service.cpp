@@ -148,6 +148,28 @@ bool IsContextInputScopePassword(ITfContext* context, TfClientId client_id) {
     return is_password;
 }
 
+bool IsContextKeyboardDisabled(ITfContext* context) {
+    if (!context) return false;
+    ITfCompartmentMgr* comp_mgr = nullptr;
+    if (FAILED(context->QueryInterface(
+            IID_ITfCompartmentMgr, reinterpret_cast<void**>(&comp_mgr))) || !comp_mgr) {
+        return false;
+    }
+    bool disabled = false;
+    ITfCompartment* comp = nullptr;
+    if (SUCCEEDED(comp_mgr->GetCompartment(GUID_COMPARTMENT_KEYBOARD_DISABLED, &comp)) && comp) {
+        VARIANT var{};
+        VariantInit(&var);
+        if (SUCCEEDED(comp->GetValue(&var)) && var.vt == VT_I4 && var.lVal != 0) {
+            disabled = true;
+        }
+        VariantClear(&var);
+        comp->Release();
+    }
+    comp_mgr->Release();
+    return disabled;
+}
+
 bool IsPasswordEditHwnd(HWND hwnd) {
     if (!hwnd || !IsWindow(hwnd)) return false;
     wchar_t cls[64] = {};
@@ -679,7 +701,8 @@ void TextService::DetachContextDisabledSink() {
 }
 
 bool TextService::IsPasswordContext(ITfContext* context) const {
-    if (context && IsContextInputScopePassword(context, client_id_)) {
+    if (context && (IsContextKeyboardDisabled(context) ||
+                    IsContextInputScopePassword(context, client_id_))) {
         return true;
     }
 
