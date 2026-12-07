@@ -4,6 +4,8 @@
 #include "core/types.h"
 #import "macos/MacBridge.h"
 #include "macos/MacConfigStore.h"
+#import "macos/MacUpdateChecker.h"
+#include "shared/update_checker.h"
 
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
@@ -267,6 +269,11 @@ NSString* BopomofoForKey(zzhuyin::KeyboardLayout layout, char ascii) {
     // Profile tab controls
     NSTextField* _lblDictStatus;
 
+    // About tab controls
+    NSButton* _btnCheckUpdate;
+    NSTextField* _lblUpdateStatus;
+    BOOL _checkingUpdate;
+
     // Charset sheet controls
     NSWindow* _charsetSheet;
     NSButton* _radBig5;
@@ -287,7 +294,7 @@ NSString* BopomofoForKey(zzhuyin::KeyboardLayout layout, char ascii) {
 }
 
 - (instancetype)init {
-    NSRect frame = NSMakeRect(0, 0, 540, 440);
+    NSRect frame = NSMakeRect(0, 0, 540, 480);
     NSWindowStyleMask style = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable;
     NSWindow* win = [[NSWindow alloc] initWithContentRect:frame
                                                 styleMask:style
@@ -330,6 +337,11 @@ NSString* BopomofoForKey(zzhuyin::KeyboardLayout layout, char ascii) {
     tabProfile.label = @"設定檔";
     tabProfile.view = [self buildProfileTabWithSize:NSMakeSize(w - 48, h - 110)];
     [tabView addTabViewItem:tabProfile];
+
+    NSTabViewItem* tabAbout = [[NSTabViewItem alloc] initWithIdentifier:@"about"];
+    tabAbout.label = @"關於";
+    tabAbout.view = [self buildAboutTabWithSize:NSMakeSize(w - 48, h - 110)];
+    [tabView addTabViewItem:tabAbout];
 
     [root addSubview:tabView];
 
@@ -481,6 +493,71 @@ NSString* BopomofoForKey(zzhuyin::KeyboardLayout layout, char ascii) {
     _lblDictStatus.textColor = [NSColor secondaryLabelColor];
     _lblDictStatus.font = [NSFont systemFontOfSize:11.5];
     [v addSubview:_lblDictStatus];
+
+    return v;
+}
+
+- (NSView*)buildAboutTabWithSize:(NSSize)sz {
+    NSView* v = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, sz.width, sz.height)];
+
+    NSImageView* iconView = [[NSImageView alloc] initWithFrame:NSMakeRect(20, sz.height - 66, 48, 48)];
+    iconView.imageScaling = NSImageScaleProportionallyUpOrDown;
+    NSImage* appIcon = [NSApp applicationIconImage];
+    if (!appIcon) {
+        appIcon = [NSImage imageNamed:NSImageNameApplicationIcon];
+    }
+    iconView.image = appIcon;
+    [v addSubview:iconView];
+
+    NSTextField* lblTitle = MakeLabel(@"Z注音 (ZZhuyin)", NSMakeRect(80, sz.height - 38, sz.width - 100, 24), YES);
+    lblTitle.font = [NSFont systemFontOfSize:16.0 weight:NSFontWeightBold];
+    [v addSubview:lblTitle];
+
+    const std::string verDisp = zzhuyin::FormatDisplayVersion(zzhuyin::macos::CurrentAppVersion());
+    NSString* verText = [NSString stringWithFormat:@"目前版本：%s", verDisp.c_str()];
+    [v addSubview:MakeLabel(verText, NSMakeRect(80, sz.height - 58, sz.width - 100, 18))];
+    [v addSubview:MakeLabel(@"經典 Windows 7 風格傳統注音輸入法", NSMakeRect(80, sz.height - 78, sz.width - 100, 18))];
+
+    [v addSubview:MakeLabel(@"版權宣告:", NSMakeRect(20, sz.height - 108, 74, 18), YES)];
+    NSBox* sep1 = [[NSBox alloc] initWithFrame:NSMakeRect(96, sz.height - 100, sz.width - 116, 1)];
+    sep1.boxType = NSBoxSeparator;
+    [v addSubview:sep1];
+
+    [v addSubview:MakeLabel(@"Copyright © 2026 zack709 / Buglife Corporation",
+                            NSMakeRect(28, sz.height - 132, sz.width - 48, 18))];
+    [v addSubview:MakeLabel(@"授權條款：Apache License 2.0 + Commons Clause v1.0",
+                            NSMakeRect(28, sz.height - 154, sz.width - 48, 18))];
+
+    NSTextField* lblLicense = MakeLabel(
+        @"本軟體依 Apache License 2.0 授權條款，並附加 Commons Clause License Condition v1.0 條款釋出。\n"
+        @"您可以自由使用、修改與散佈本軟體，但未經授權不得進行商業販售（Sell）。",
+        NSMakeRect(28, sz.height - 216, sz.width - 48, 54));
+    lblLicense.font = [NSFont systemFontOfSize:11.5];
+    lblLicense.textColor = [NSColor secondaryLabelColor];
+    lblLicense.lineBreakMode = NSLineBreakByWordWrapping;
+    lblLicense.maximumNumberOfLines = 4;
+    [v addSubview:lblLicense];
+
+    [v addSubview:MakeLabel(@"專案資訊:", NSMakeRect(20, sz.height - 244, 74, 18), YES)];
+    NSBox* sep2 = [[NSBox alloc] initWithFrame:NSMakeRect(96, sz.height - 236, sz.width - 116, 1)];
+    sep2.boxType = NSBoxSeparator;
+    [v addSubview:sep2];
+
+    [v addSubview:MakeLabel(@"專案首頁：https://github.com/zack709/ZZhuyin",
+                            NSMakeRect(28, sz.height - 268, sz.width - 48, 18))];
+    [v addSubview:MakeLabel(@"支援平台：Windows (TSF) / macOS (IMK) / Linux (IBus)",
+                            NSMakeRect(28, sz.height - 290, sz.width - 48, 18))];
+
+    _btnCheckUpdate = [NSButton buttonWithTitle:@"檢查更新"
+                                         target:self
+                                         action:@selector(onCheckUpdateClicked:)];
+    _btnCheckUpdate.frame = NSMakeRect(28, sz.height - 336, 116, 28);
+    [v addSubview:_btnCheckUpdate];
+
+    _lblUpdateStatus = MakeLabel(@"", NSMakeRect(156, sz.height - 331, sz.width - 176, 20));
+    _lblUpdateStatus.font = [NSFont systemFontOfSize:11.5];
+    _lblUpdateStatus.textColor = [NSColor secondaryLabelColor];
+    [v addSubview:_lblUpdateStatus];
 
     return v;
 }
@@ -756,6 +833,47 @@ NSString* BopomofoForKey(zzhuyin::KeyboardLayout layout, char ascii) {
             }
         }
     }];
+}
+
+- (void)onCheckUpdateClicked:(id)sender {
+    (void)sender;
+    if (_checkingUpdate) return;
+    _checkingUpdate = YES;
+    _btnCheckUpdate.enabled = NO;
+    _lblUpdateStatus.stringValue = @"正在檢查更新...";
+
+    __weak MacSettingsWindowController* weakSelf = self;
+    const std::string curVer = zzhuyin::macos::CurrentAppVersion();
+    zzhuyin::macos::CheckForUpdatesAsync(curVer, ^(const zzhuyin::macos::MacUpdateCheckResult& res) {
+        MacSettingsWindowController* strongSelf = weakSelf;
+        if (!strongSelf) return;
+        strongSelf->_checkingUpdate = NO;
+        strongSelf->_btnCheckUpdate.enabled = YES;
+
+        if (res.status == zzhuyin::macos::MacUpdateCheckStatus::UpdateAvailable) {
+            const std::string latestDisp = zzhuyin::FormatDisplayVersion(res.latest_version);
+            strongSelf->_lblUpdateStatus.stringValue =
+                [NSString stringWithFormat:@"發現新版本：%s，已開啟更新頁面", latestDisp.c_str()];
+            zzhuyin::macos::OpenReleasePageInBrowser(res.release_url);
+        } else if (res.status == zzhuyin::macos::MacUpdateCheckStatus::UpToDate) {
+            const std::string curDisp = zzhuyin::FormatDisplayVersion(res.current_version);
+            strongSelf->_lblUpdateStatus.stringValue =
+                [NSString stringWithFormat:@"目前已是最新版本 (%s)", curDisp.c_str()];
+            NSAlert* alert = [[NSAlert alloc] init];
+            alert.alertStyle = NSAlertStyleInformational;
+            alert.messageText = @"Z注音 檢查更新";
+            alert.informativeText =
+                [NSString stringWithFormat:@"目前已是最新版本 (%s)。", curDisp.c_str()];
+            [alert beginSheetModalForWindow:strongSelf.window completionHandler:nil];
+        } else {
+            strongSelf->_lblUpdateStatus.stringValue = @"檢查更新失敗，請稍後再試";
+            NSAlert* alert = [[NSAlert alloc] init];
+            alert.alertStyle = NSAlertStyleWarning;
+            alert.messageText = @"Z注音 檢查更新";
+            alert.informativeText = @"無法檢查更新，請確認網路連線或稍後再試。";
+            [alert beginSheetModalForWindow:strongSelf.window completionHandler:nil];
+        }
+    });
 }
 
 - (void)onCancelClicked:(id)sender {

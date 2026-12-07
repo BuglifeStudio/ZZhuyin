@@ -2,16 +2,26 @@
 #include "linux/LinuxConfigStore.h"
 #include "linux/LinuxPaths.h"
 #include "linux/LinuxUiModels.h"
+#include "linux/LinuxUpdateChecker.h"
 #include "shared/config.h"
+#include "shared/update_checker.h"
 
 #include <gio/gio.h>
 #include <gtk/gtk.h>
 
+#include <atomic>
 #include <cmath>
+#include <cstring>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <system_error>
+#include <thread>
 #include <vector>
+
+#ifndef ZZHUYIN_VERSION_STRING
+#define ZZHUYIN_VERSION_STRING "0.3.6"
+#endif
 
 namespace {
 
@@ -56,6 +66,12 @@ struct SetupUiState {
     // Config & Dictionary tab
     GtkLabel* dict_status_lbl = nullptr;
     GtkLabel* cfg_path_lbl = nullptr;
+
+    // About tab
+    GtkButton* check_update_btn = nullptr;
+    GtkLabel* update_status_lbl = nullptr;
+    bool checking_update = false;
+    std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
 };
 
 guint LayoutToIndex(KeyboardLayout layout) {
@@ -564,6 +580,72 @@ void OnCancelClicked(GtkButton* btn, gpointer user_data) {
     gtk_window_close(st->window);
 }
 
+struct UpdateCheckIdleContext {
+    SetupUiState* st = nullptr;
+    std::shared_ptr<std::atomic<bool>> alive;
+    zzhuyin::linux_ibus::LinuxUpdateCheckResult result{};
+};
+
+gboolean OnUpdateCheckCompletedIdle(gpointer user_data) {
+    std::unique_ptr<UpdateCheckIdleContext> ctx(static_cast<UpdateCheckIdleContext*>(user_data));
+    if (!ctx || !ctx->alive || !ctx->alive->load() || !ctx->st) {
+        return G_SOURCE_REMOVE;
+    }
+
+    SetupUiState* st = ctx->st;
+    st->checking_update = false;
+    if (st->check_update_btn) {
+        gtk_widget_set_sensitive(GTK_WIDGET(st->check_update_btn), TRUE);
+    }
+
+    const auto& res = ctx->result;
+    if (res.status == zzhuyin::linux_ibus::LinuxUpdateCheckStatus::UpdateAvailable) {
+        const std::string latest_disp = zzhuyin::FormatDisplayVersion(res.latest_version);
+        const std::string msg = "發現新版本：" + latest_disp + "，已開啟更新頁面";
+        if (st->update_status_lbl) {
+            gtk_label_set_text(st->update_status_lbl, msg.c_str());
+        }
+        zzhuyin::linux_ibus::OpenReleasePageInBrowser(res.release_url);
+    } else if (res.status == zzhuyin::linux_ibus::LinuxUpdateCheckStatus::UpToDate) {
+        const std::string cur_disp = zzhuyin::FormatDisplayVersion(res.current_version);
+        const std::string status = "目前已是最新版本 (" + cur_disp + ")";
+        if (st->update_status_lbl) {
+            gtk_label_set_text(st->update_status_lbl, status.c_str());
+        }
+        ShowInfoMessage(st->window, "Z注音 檢查更新", (status + "。").c_str());
+    } else {
+        if (st->update_status_lbl) {
+            gtk_label_set_text(st->update_status_lbl, "檢查更新失敗，請稍後再試");
+        }
+        ShowInfoMessage(st->window, "Z注音 檢查更新", "無法檢查更新，請確認網路連線或稍後再試。");
+    }
+    return G_SOURCE_REMOVE;
+}
+
+void OnCheckUpdateClicked(GtkButton* btn, gpointer user_data) {
+    (void)btn;
+    SetupUiState* st = static_cast<SetupUiState*>(user_data);
+    if (!st || st->checking_update) {
+        return;
+    }
+    st->checking_update = true;
+    if (st->check_update_btn) {
+        gtk_widget_set_sensitive(GTK_WIDGET(st->check_update_btn), FALSE);
+    }
+    if (st->update_status_lbl) {
+        gtk_label_set_text(st->update_status_lbl, "正在檢查更新...");
+    }
+
+    auto alive = st->alive;
+    std::thread([st, alive]() {
+        auto* ctx = new UpdateCheckIdleContext{};
+        ctx->st = st;
+        ctx->alive = alive;
+        ctx->result = zzhuyin::linux_ibus::CheckForUpdatesSync(ZZHUYIN_VERSION_STRING);
+        g_idle_add(OnUpdateCheckCompletedIdle, ctx);
+    }).detach();
+}
+
 GtkWidget* MakePageBox() {
     GtkWidget* box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     gtk_widget_set_margin_top(box, 16);
@@ -743,6 +825,86 @@ void ActivateApp(GtkApplication* app, gpointer user_data) {
         gtk_notebook_append_page(notebook, page, gtk_label_new("設定檔與字庫"));
     }
 
+    // Tab 5: About (關於)
+    {
+        GtkWidget* page = MakePageBox();
+
+        GtkBox* header_row = GTK_BOX(gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 14));
+        GtkWidget* icon = gtk_image_new_from_icon_name("zzhuyin");
+        gtk_image_set_pixel_size(GTK_IMAGE(icon), 48);
+        gtk_widget_set_valign(icon, GTK_ALIGN_START);
+        gtk_box_append(header_row, icon);
+
+        GtkBox* title_box = GTK_BOX(gtk_box_new(GTK_ORIENTATION_VERTICAL, 4));
+        GtkLabel* title_lbl = GTK_LABEL(gtk_label_new(nullptr));
+        gtk_label_set_markup(title_lbl, "<span size='x-large' weight='bold'>Z注音 (ZZhuyin)</span>");
+        gtk_label_set_xalign(title_lbl, 0.0f);
+
+        const std::string ver_text =
+            "目前版本：" + zzhuyin::FormatDisplayVersion(ZZHUYIN_VERSION_STRING);
+        GtkLabel* ver_lbl = GTK_LABEL(gtk_label_new(ver_text.c_str()));
+        gtk_label_set_xalign(ver_lbl, 0.0f);
+
+        GtkLabel* sub_lbl = GTK_LABEL(gtk_label_new("經典 Windows 7 風格傳統注音輸入法"));
+        gtk_label_set_xalign(sub_lbl, 0.0f);
+
+        gtk_box_append(title_box, GTK_WIDGET(title_lbl));
+        gtk_box_append(title_box, GTK_WIDGET(ver_lbl));
+        gtk_box_append(title_box, GTK_WIDGET(sub_lbl));
+        gtk_box_append(header_row, GTK_WIDGET(title_box));
+        gtk_box_append(GTK_BOX(page), GTK_WIDGET(header_row));
+
+        gtk_box_append(GTK_BOX(page), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
+
+        GtkLabel* copy_hdr = GTK_LABEL(gtk_label_new(nullptr));
+        gtk_label_set_markup(copy_hdr, "<b>版權宣告:</b>");
+        gtk_label_set_xalign(copy_hdr, 0.0f);
+        gtk_box_append(GTK_BOX(page), GTK_WIDGET(copy_hdr));
+
+        GtkLabel* copy_lbl = GTK_LABEL(gtk_label_new(
+            "Copyright © 2026 zack709 / Buglife Corporation\n"
+            "授權條款：Apache License 2.0 + Commons Clause v1.0"));
+        gtk_label_set_xalign(copy_lbl, 0.0f);
+        gtk_box_append(GTK_BOX(page), GTK_WIDGET(copy_lbl));
+
+        GtkLabel* lic_lbl = GTK_LABEL(gtk_label_new(
+            "本軟體依 Apache License 2.0 授權條款，並附加 Commons Clause License Condition v1.0 條款釋出。\n"
+            "您可以自由使用、修改與散佈本軟體，但未經授權不得進行商業販售（Sell）。"));
+        gtk_label_set_xalign(lic_lbl, 0.0f);
+        gtk_label_set_wrap(lic_lbl, TRUE);
+        gtk_widget_add_css_class(GTK_WIDGET(lic_lbl), "dim-label");
+        gtk_box_append(GTK_BOX(page), GTK_WIDGET(lic_lbl));
+
+        gtk_box_append(GTK_BOX(page), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
+
+        GtkLabel* proj_hdr = GTK_LABEL(gtk_label_new(nullptr));
+        gtk_label_set_markup(proj_hdr, "<b>專案資訊:</b>");
+        gtk_label_set_xalign(proj_hdr, 0.0f);
+        gtk_box_append(GTK_BOX(page), GTK_WIDGET(proj_hdr));
+
+        GtkLabel* proj_lbl = GTK_LABEL(gtk_label_new(
+            "專案首頁：https://github.com/zack709/ZZhuyin\n"
+            "支援平台：Windows (TSF) / macOS (IMK) / Linux (IBus)"));
+        gtk_label_set_xalign(proj_lbl, 0.0f);
+        gtk_box_append(GTK_BOX(page), GTK_WIDGET(proj_lbl));
+
+        GtkBox* update_row = GTK_BOX(gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12));
+        gtk_widget_set_margin_top(GTK_WIDGET(update_row), 6);
+        st->check_update_btn = GTK_BUTTON(gtk_button_new_with_label("檢查更新"));
+        g_signal_connect(st->check_update_btn, "clicked", G_CALLBACK(OnCheckUpdateClicked), st);
+
+        st->update_status_lbl = GTK_LABEL(gtk_label_new(""));
+        gtk_label_set_xalign(st->update_status_lbl, 0.0f);
+        gtk_widget_set_hexpand(GTK_WIDGET(st->update_status_lbl), TRUE);
+        gtk_widget_add_css_class(GTK_WIDGET(st->update_status_lbl), "dim-label");
+
+        gtk_box_append(update_row, GTK_WIDGET(st->check_update_btn));
+        gtk_box_append(update_row, GTK_WIDGET(st->update_status_lbl));
+        gtk_box_append(GTK_BOX(page), GTK_WIDGET(update_row));
+
+        gtk_notebook_append_page(notebook, page, gtk_label_new("關於"));
+    }
+
     // Bottom buttons
     {
         GtkBox* btn_row = GTK_BOX(gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8));
@@ -767,15 +929,114 @@ void ActivateApp(GtkApplication* app, gpointer user_data) {
         G_OBJECT(win),
         "zzhuyin-setup-state",
         st,
-        [](gpointer p) { delete static_cast<SetupUiState*>(p); });
+        [](gpointer p) {
+            auto* s = static_cast<SetupUiState*>(p);
+            if (s && s->alive) {
+                s->alive->store(false);
+            }
+            delete s;
+        });
 
     SyncUiFromConfig(st);
+    gtk_window_present(win);
+}
+
+struct NotifyUpdateArgs {
+    std::string latest_version;
+    std::string release_url;
+};
+
+struct NotifyWindowCtx {
+    GtkWindow* win = nullptr;
+    std::string release_url;
+};
+
+void OnNotifyOpenRelease(GtkButton* btn, gpointer user_data) {
+    (void)btn;
+    auto* ctx = static_cast<NotifyWindowCtx*>(user_data);
+    if (ctx) {
+        zzhuyin::linux_ibus::OpenReleasePageInBrowser(ctx->release_url);
+        if (ctx->win) {
+            gtk_window_close(ctx->win);
+        }
+    }
+}
+
+void OnNotifyLater(GtkButton* btn, gpointer user_data) {
+    (void)btn;
+    auto* ctx = static_cast<NotifyWindowCtx*>(user_data);
+    if (ctx && ctx->win) {
+        gtk_window_close(ctx->win);
+    }
+}
+
+void ActivateNotifyApp(GtkApplication* app, gpointer user_data) {
+    const auto* args = static_cast<const NotifyUpdateArgs*>(user_data);
+    if (!args) {
+        return;
+    }
+
+    GtkWindow* win = GTK_WINDOW(gtk_application_window_new(app));
+    gtk_window_set_title(win, "Z注音 更新通知");
+    gtk_window_set_default_size(win, 420, 150);
+    gtk_window_set_resizable(win, FALSE);
+
+    GtkBox* outer = GTK_BOX(gtk_box_new(GTK_ORIENTATION_VERTICAL, 14));
+    gtk_widget_set_margin_top(GTK_WIDGET(outer), 18);
+    gtk_widget_set_margin_bottom(GTK_WIDGET(outer), 16);
+    gtk_widget_set_margin_start(GTK_WIDGET(outer), 18);
+    gtk_widget_set_margin_end(GTK_WIDGET(outer), 18);
+    gtk_window_set_child(win, GTK_WIDGET(outer));
+
+    const std::string msg =
+        "發現 Z注音 新版本 " + zzhuyin::FormatDisplayVersion(args->latest_version) +
+        "（目前版本：" + zzhuyin::FormatDisplayVersion(ZZHUYIN_VERSION_STRING) + "）。\n\n"
+        "是否立即開啟 GitHub Release 頁面下載更新？";
+    GtkLabel* lbl = GTK_LABEL(gtk_label_new(msg.c_str()));
+    gtk_label_set_xalign(lbl, 0.0f);
+    gtk_label_set_wrap(lbl, TRUE);
+    gtk_box_append(outer, GTK_WIDGET(lbl));
+
+    GtkBox* btn_row = GTK_BOX(gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8));
+    gtk_widget_set_halign(GTK_WIDGET(btn_row), GTK_ALIGN_END);
+
+    auto* ctx = new NotifyWindowCtx{win, args->release_url};
+    GtkButton* later_btn = GTK_BUTTON(gtk_button_new_with_label("稍後"));
+    GtkButton* open_btn = GTK_BUTTON(gtk_button_new_with_label("開啟下載頁面"));
+    gtk_widget_add_css_class(GTK_WIDGET(open_btn), "suggested-action");
+
+    g_signal_connect(later_btn, "clicked", G_CALLBACK(OnNotifyLater), ctx);
+    g_signal_connect(open_btn, "clicked", G_CALLBACK(OnNotifyOpenRelease), ctx);
+
+    gtk_box_append(btn_row, GTK_WIDGET(later_btn));
+    gtk_box_append(btn_row, GTK_WIDGET(open_btn));
+    gtk_box_append(outer, GTK_WIDGET(btn_row));
+
+    g_object_set_data_full(
+        G_OBJECT(win),
+        "zzhuyin-notify-ctx",
+        ctx,
+        [](gpointer p) { delete static_cast<NotifyWindowCtx*>(p); });
+
     gtk_window_present(win);
 }
 
 } // namespace
 
 int main(int argc, char* argv[]) {
+    for (int i = 1; i + 2 < argc; ++i) {
+        if (std::strcmp(argv[i], "--notify-update") == 0) {
+            NotifyUpdateArgs notify_args{argv[i + 1], argv[i + 2]};
+            GtkApplication* app = gtk_application_new(
+                "com.buglife.ibus.zzhuyin.update",
+                G_APPLICATION_NON_UNIQUE);
+            g_signal_connect(app, "activate", G_CALLBACK(ActivateNotifyApp), &notify_args);
+            const int status = g_application_run(G_APPLICATION(app), 1, argv);
+            g_object_unref(app);
+            return status;
+        }
+    }
+
     GtkApplication* app = gtk_application_new(
         "com.buglife.ibus.zzhuyin.setup",
         G_APPLICATION_DEFAULT_FLAGS);

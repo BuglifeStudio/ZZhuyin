@@ -40,4 +40,11 @@ bool IsSafeReleaseUrl(std::string_view url);
 // Returns `info.html_url` if safe, otherwise falls back to `kGitHubReleasesPageUrl`.
 std::string ResolveSafeReleaseUrl(const GitHubReleaseInfo& info);
 
+// Formats a version string with a single leading 'v' (e.g. "0.3.5" -> "v0.3.5", "v0.3.5" -> "v0.3.5").
+std::string FormatDisplayVersion(std::string_view version);
+
+// Extracts the HTTP status code and decoded body (handling Transfer-Encoding: chunked)
+// from a raw HTTP/1.x response buffer.
+bool ExtractHttpResponseBody(std::string_view raw_response, int& out_status_code, std::string& out_body);
+
 } // namespace zzhuyin

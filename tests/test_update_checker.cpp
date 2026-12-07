@@ -1,3 +1,4 @@
+#include "linux/LinuxUpdateState.h"
 #include "shared/update_checker.h"
 #include "test_runner.h"
 
@@ -84,4 +85,77 @@ TEST(UpdateCheckerSafeUrlValidation) {
     untrusted.tag_name = "v0.3.3";
     untrusted.html_url = "https://evil.example.com/malware.exe";
     EXPECT_EQ(zzhuyin::ResolveSafeReleaseUrl(untrusted), std::string(zzhuyin::kGitHubReleasesPageUrl));
+}
+
+TEST(UpdateCheckerFormatDisplayVersion) {
+    EXPECT_EQ(zzhuyin::FormatDisplayVersion("0.3.5"), "v0.3.5");
+    EXPECT_EQ(zzhuyin::FormatDisplayVersion("v0.3.5"), "v0.3.5");
+    EXPECT_EQ(zzhuyin::FormatDisplayVersion("V1.0.0"), "V1.0.0");
+    EXPECT_EQ(zzhuyin::FormatDisplayVersion(" 0.4.0 "), "v0.4.0");
+    EXPECT_EQ(zzhuyin::FormatDisplayVersion(""), "v0.0.0");
+}
+
+TEST(UpdateCheckerExtractHttpResponseBody) {
+    int status = 0;
+    std::string body;
+
+    // Plain HTTP/1.1 response
+    const std::string plain =
+        "HTTP/1.1 200 OK\r\n"
+        "Content-Type: application/json\r\n"
+        "\r\n"
+        "{\"tag_name\":\"v0.3.6\"}";
+    EXPECT_TRUE(zzhuyin::ExtractHttpResponseBody(plain, status, body));
+    EXPECT_EQ(status, 200);
+    EXPECT_EQ(body, "{\"tag_name\":\"v0.3.6\"}");
+
+    // Chunked HTTP/1.1 response
+    const std::string chunked =
+        "HTTP/1.1 200 OK\r\n"
+        "Transfer-Encoding: chunked\r\n"
+        "\r\n"
+        "c\r\n"
+        "{\"tag_name\":\r\n"
+        "9\r\n"
+        "\"v0.3.6\"}\r\n"
+        "0\r\n"
+        "\r\n";
+    EXPECT_TRUE(zzhuyin::ExtractHttpResponseBody(chunked, status, body));
+    EXPECT_EQ(status, 200);
+    EXPECT_EQ(body, "{\"tag_name\":\"v0.3.6\"}");
+
+    // Non-200 status
+    const std::string not_found = "HTTP/1.1 404 Not Found\r\n\r\n{}";
+    EXPECT_TRUE(zzhuyin::ExtractHttpResponseBody(not_found, status, body));
+    EXPECT_EQ(status, 404);
+}
+
+TEST(LinuxUpdateSessionStateRoundTripAndPolicy) {
+    using namespace zzhuyin::linux_ibus;
+
+    LinuxEnv env{};
+    env.xdg_runtime_dir = "/run/user/1000";
+    EXPECT_EQ(ResolveUpdateStatePath(env).generic_string(), "/run/user/1000/zzhuyin-update-check.state");
+
+    LinuxUpdateSessionState st{};
+    st.boot_id = "boot-uuid-123";
+    st.checked = true;
+    st.last_attempt_sec = 1700000000;
+
+    const std::string serialized = SerializeUpdateSessionState(st);
+    const LinuxUpdateSessionState parsed = ParseUpdateSessionState(serialized);
+    EXPECT_EQ(parsed.boot_id, "boot-uuid-123");
+    EXPECT_TRUE(parsed.checked);
+    EXPECT_EQ(parsed.last_attempt_sec, 1700000000);
+
+    // Already checked in same boot -> skip
+    EXPECT_FALSE(ShouldAutoCheckNow(parsed, "boot-uuid-123", 1700001000, 300));
+    // New boot -> allow
+    EXPECT_TRUE(ShouldAutoCheckNow(parsed, "boot-uuid-999", 1700001000, 300));
+
+    // Unchecked (e.g. offline), within cooldown -> skip; after cooldown -> retry
+    LinuxUpdateSessionState offline = parsed;
+    offline.checked = false;
+    EXPECT_FALSE(ShouldAutoCheckNow(offline, "boot-uuid-123", 1700000100, 300));
+    EXPECT_TRUE(ShouldAutoCheckNow(offline, "boot-uuid-123", 1700000300, 300));
 }

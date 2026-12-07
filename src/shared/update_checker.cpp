@@ -338,4 +338,120 @@ std::string ResolveSafeReleaseUrl(const GitHubReleaseInfo& info) {
     return std::string(kGitHubReleasesPageUrl);
 }
 
+std::string FormatDisplayVersion(std::string_view version) {
+    const std::string_view trimmed = TrimAscii(version);
+    if (trimmed.empty()) return "v0.0.0";
+    if (trimmed.front() == 'v' || trimmed.front() == 'V') {
+        return std::string(trimmed);
+    }
+    return "v" + std::string(trimmed);
+}
+
+bool ExtractHttpResponseBody(std::string_view raw_response, int& out_status_code, std::string& out_body) {
+    out_status_code = 0;
+    out_body.clear();
+
+    const size_t header_end = raw_response.find("\r\n\r\n");
+    if (header_end == std::string_view::npos) {
+        return false;
+    }
+
+    const std::string_view headers = raw_response.substr(0, header_end);
+    const std::string_view body_view = raw_response.substr(header_end + 4);
+
+    // Parse status line: "HTTP/1.1 200 OK"
+    const size_t first_line_end = headers.find("\r\n");
+    const std::string_view status_line = (first_line_end == std::string_view::npos)
+        ? headers
+        : headers.substr(0, first_line_end);
+    const size_t sp1 = status_line.find(' ');
+    if (sp1 == std::string_view::npos) {
+        return false;
+    }
+    size_t code_pos = sp1 + 1;
+    while (code_pos < status_line.size() && status_line[code_pos] == ' ') {
+        ++code_pos;
+    }
+    if (!ParseNonNegInt(status_line, code_pos, out_status_code) || out_status_code < 100 || out_status_code > 599) {
+        out_status_code = 0;
+        return false;
+    }
+
+    // Check if Transfer-Encoding: chunked is present (case-insensitive)
+    bool is_chunked = false;
+    size_t line_start = (first_line_end == std::string_view::npos) ? headers.size() : (first_line_end + 2);
+    while (line_start < headers.size()) {
+        size_t line_end = headers.find("\r\n", line_start);
+        if (line_end == std::string_view::npos) {
+            line_end = headers.size();
+        }
+        const std::string_view line = headers.substr(line_start, line_end - line_start);
+        const size_t colon = line.find(':');
+        if (colon != std::string_view::npos) {
+            std::string name;
+            name.reserve(colon);
+            for (char ch : TrimAscii(line.substr(0, colon))) {
+                name.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(ch))));
+            }
+            if (name == "transfer-encoding") {
+                std::string val;
+                for (char ch : line.substr(colon + 1)) {
+                    val.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(ch))));
+                }
+                if (val.find("chunked") != std::string::npos) {
+                    is_chunked = true;
+                }
+            }
+        }
+        line_start = (line_end < headers.size()) ? (line_end + 2) : headers.size();
+    }
+
+    if (!is_chunked) {
+        out_body.assign(body_view.data(), body_view.size());
+        return true;
+    }
+
+    // Decode HTTP/1.1 chunked transfer encoding
+    size_t pos = 0;
+    while (pos < body_view.size()) {
+        const size_t crlf = body_view.find("\r\n", pos);
+        if (crlf == std::string_view::npos) {
+            return false;
+        }
+        std::string_view size_str = TrimAscii(body_view.substr(pos, crlf - pos));
+        const size_t semi = size_str.find(';');
+        if (semi != std::string_view::npos) {
+            size_str = TrimAscii(size_str.substr(0, semi));
+        }
+        if (size_str.empty()) {
+            return false;
+        }
+        size_t chunk_size = 0;
+        for (char ch : size_str) {
+            chunk_size <<= 4;
+            if (ch >= '0' && ch <= '9') chunk_size |= static_cast<size_t>(ch - '0');
+            else if (ch >= 'a' && ch <= 'f') chunk_size |= static_cast<size_t>(ch - 'a' + 10);
+            else if (ch >= 'A' && ch <= 'F') chunk_size |= static_cast<size_t>(ch - 'A' + 10);
+            else return false;
+            if (chunk_size > 16 * 1024 * 1024) {
+                return false;
+            }
+        }
+        pos = crlf + 2;
+        if (chunk_size == 0) {
+            return true;
+        }
+        if (pos + chunk_size + 2 > body_view.size()) {
+            return false;
+        }
+        out_body.append(body_view.data() + pos, chunk_size);
+        pos += chunk_size;
+        if (body_view.substr(pos, 2) != "\r\n") {
+            return false;
+        }
+        pos += 2;
+    }
+    return false;
+}
+
 } // namespace zzhuyin

@@ -13,7 +13,7 @@
 #include <vector>
 
 #ifndef ZZHUYIN_VERSION_STRING
-#define ZZHUYIN_VERSION_STRING "0.3.5"
+#define ZZHUYIN_VERSION_STRING "0.3.6"
 #endif
 #define ZZHUYIN_WIDEN_IMPL(x) L##x
 #define ZZHUYIN_WIDEN(x) ZZHUYIN_WIDEN_IMPL(x)

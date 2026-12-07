@@ -6,6 +6,7 @@
 #include "linux/LinuxKeyMap.h"
 #include "linux/LinuxPanelState.h"
 #include "linux/LinuxPaths.h"
+#include "linux/LinuxUpdateChecker.h"
 
 #include <gio/gio.h>
 #include <gio/gunixsocketaddress.h>
@@ -21,6 +22,10 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
+
+#ifndef ZZHUYIN_VERSION_STRING
+#define ZZHUYIN_VERSION_STRING "0.3.6"
+#endif
 
 #ifndef ZZHUYIN_IBUS_SETUP_EXEC
 #define ZZHUYIN_IBUS_SETUP_EXEC "ibus-setup-zzhuyin"
@@ -289,6 +294,8 @@ void OnEnable(IBusEngine* engine) {
     }
     g_last_engine = self;
     SyncProperties(self, true);
+    zzhuyin::linux_ibus::MaybeAutoCheckUpdateOnStartup(
+        ZZHUYIN_VERSION_STRING, ZZHUYIN_IBUS_SETUP_EXEC);
     IBUS_ENGINE_CLASS(zzhuyin_ibus_engine_parent_class)->enable(engine);
 }
 

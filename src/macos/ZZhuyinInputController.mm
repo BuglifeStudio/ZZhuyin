@@ -8,6 +8,7 @@
 #import "macos/MacModeIcon.h"
 #import "macos/MacSettingsWindow.h"
 #import "macos/MacSymbolPanel.h"
+#import "macos/MacUpdateChecker.h"
 
 namespace {
 
@@ -195,6 +196,7 @@ bool IsRestrictedToAsciiInputMode(NSString* mode) {
         [client overrideKeyboardWithKeyboardNamed:@"com.apple.keylayout.US"];
     }
     [self syncMenuBarInputModeForClient:client simplified:(cfg.engine.output_simplified ? YES : NO)];
+    zzhuyin::macos::MaybeAutoCheckUpdateOnStartup();
 }
 
 - (void)deactivateServer:(id)sender {
