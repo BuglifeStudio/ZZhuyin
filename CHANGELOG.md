@@ -4,15 +4,15 @@
 
 ---
 
-## [0.3.8] - 2026-12-08
+## [0.3.8] - 2026-12-09
 
 ### 新增與改進
 - **工作列與狀態列圖示解析度提升至 `128×128`（Windows / Linux / macOS）**：
   - **Windows (TSF)**：於 [src/tsf/lang_bar.cpp](src/tsf/lang_bar.cpp) 將輸入狀態圖示畫布由 `64×64` 升級為 **`128×128`** 抗鋸齒圓角鍵帽設計（含超取樣字形遮罩與漸層鍵面），並更新 [src/tsf/zzhuyin.ico](src/tsf/zzhuyin.ico) 與 [tools/make_windows_ico.py](tools/make_windows_ico.py)。
   - **Linux (IBus)**：於 [tools/make_linux_icons.py](tools/make_linux_icons.py) 將 SVG 狀態圖示尺寸由 `64×64` 提升至 **`128×128`**（加入漸層鍵面並將簡體字元統一為 `簡`）。
-- **macOS 選單列與應用程式圖示改為「`ㄅ`」與「`簡`」（移除 `Z` 圖示）**：
-  - 重寫 [tools/make_macos_icons.py](tools/make_macos_icons.py)，改以原生 AppKit 繪製繁體中文 **`ㄅ`**（青色鍵帽）與簡體中文 **`簡`**（赤陶色鍵帽）HiDPI 選單列圖示（`zzhuyin_menu.tiff` / `zzhuyin_menu_simp.tiff`）及應用程式圖示（`zzhuyin.icns`），不再從 Windows 品牌 `Z` 圖示（`zzhuyin.ico`）轉換，切換繁／簡體輸出時正確顯示 `ㄅ` 與 `簡`。
-  - 同步更新 [src/macos/MacModeIcon.mm](src/macos/MacModeIcon.mm) 選單內模式圖示字元為 **`ㄅ`／`簡`**。
+- **macOS 改用預先產生的靜態 `Z` 圖示（取消執行時動態繪製）**：
+  - 更新 [tools/make_macos_icons.py](tools/make_macos_icons.py)，直接由 Windows 品牌 `Z` 圖示（[src/tsf/zzhuyin.ico](src/tsf/zzhuyin.ico)）預先轉出靜態 `zzhuyin.icns` 與 HiDPI 選單列圖示 `zzhuyin_menu.tiff`（`16×16 @1x` + `32×32 @2x`）並納入 [src/macos/Resources/](src/macos/Resources/)；[CMakeLists.txt](CMakeLists.txt) 建置時直接複製資源至 `ZZhuyin.app/Contents/Resources/`，不再於編譯期或執行期動態產生圖示。
+  - 移除執行時動態繪製模組 `src/macos/MacModeIcon.h`／`src/macos/MacModeIcon.mm`，於 [src/macos/Info.plist.in](src/macos/Info.plist.in) 與 [src/macos/ZZhuyinInputController.mm](src/macos/ZZhuyinInputController.mm) 維持單一「Z注音」輸入法模式（透過選單／設定切換繁簡體輸出），並更新 [tests/test_macos_bridge.mm](tests/test_macos_bridge.mm) 驗證靜態 HiDPI `.tiff` 資源載入，以及於 [installer/macos/postinstall](installer/macos/postinstall) 安裝後重啟 `TextInputMenuAgent` 以刷新圖示快取。
 
 ### 問題修正
 - **修正候選字與相關字詞總筆數為 9 的倍數時無法循環翻頁的問題（Windows / macOS / Linux 三平台）**：

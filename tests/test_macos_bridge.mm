@@ -1,7 +1,6 @@
 #import "macos/MacBridge.h"
 #import "macos/MacCandidatePanel.h"
 #import "macos/MacConfigStore.h"
-#import "macos/MacModeIcon.h"
 #import "macos/MacSymbolPanel.h"
 #include "test_runner.h"
 
@@ -202,16 +201,14 @@ TEST(MacCandidatePanelPositioningNearCaret) {
     EXPECT_EQ(f4.origin.x, -1920.0);
 }
 
-TEST(MacModeIconRendering) {
+TEST(MacModeIconStaticResources) {
     @autoreleasepool {
-        NSImage* trad = zzhuyin::macos::RenderModeIcon(true, false, false);
-        NSImage* simp = zzhuyin::macos::RenderModeIcon(true, true, true);
-        NSImage* eng  = zzhuyin::macos::RenderModeIcon(false, false, false);
+        NSString* menuPath = @ZZHUYIN_SOURCE_DIR "/src/macos/Resources/zzhuyin_menu.tiff";
+        NSImage* menuIcon = [[NSImage alloc] initWithContentsOfFile:menuPath];
 
-        EXPECT_TRUE(trad != nil && !trad.isTemplate);
-        EXPECT_TRUE(simp != nil && !simp.isTemplate);
-        EXPECT_TRUE(eng != nil && !eng.isTemplate);
-        EXPECT_EQ(trad.size.width, 16.0);
-        EXPECT_EQ(trad.size.height, 16.0);
+        EXPECT_TRUE(menuIcon != nil);
+        EXPECT_EQ(menuIcon.size.width, 16.0);
+        EXPECT_EQ(menuIcon.size.height, 16.0);
+        EXPECT_EQ(menuIcon.representations.count, static_cast<NSUInteger>(2));
     }
 }

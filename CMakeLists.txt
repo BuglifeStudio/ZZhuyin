@@ -306,7 +306,6 @@ if(APPLE)
         src/macos/MacBridge.mm
         src/macos/MacCandidatePanel.mm
         src/macos/MacSymbolPanel.mm
-        src/macos/MacModeIcon.mm
         src/macos/MacSettingsWindow.mm
         src/macos/MacUpdateChecker.mm
     )
@@ -326,33 +325,17 @@ if(APPLE)
         src/macos/MacBridge.mm
         src/macos/MacCandidatePanel.mm
         src/macos/MacSymbolPanel.mm
-        src/macos/MacModeIcon.mm
         src/macos/MacSettingsWindow.mm
         src/macos/MacUpdateChecker.mm
         PROPERTIES COMPILE_OPTIONS "-fobjc-arc"
     )
 
-    find_package(Python3 COMPONENTS Interpreter REQUIRED)
-    set(ZZHUYIN_MACOS_RES_DIR "${CMAKE_CURRENT_BINARY_DIR}/macos_resources")
-    set(ZZHUYIN_MACOS_ICNS "${ZZHUYIN_MACOS_RES_DIR}/zzhuyin.icns")
-    set(ZZHUYIN_MACOS_MENU_TIFF "${ZZHUYIN_MACOS_RES_DIR}/zzhuyin_menu.tiff")
-    set(ZZHUYIN_MACOS_MENU_SIMP_TIFF "${ZZHUYIN_MACOS_RES_DIR}/zzhuyin_menu_simp.tiff")
-    add_custom_command(
-        OUTPUT "${ZZHUYIN_MACOS_ICNS}" "${ZZHUYIN_MACOS_MENU_TIFF}" "${ZZHUYIN_MACOS_MENU_SIMP_TIFF}"
-        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/make_macos_icons.py"
-            --ico "${CMAKE_CURRENT_SOURCE_DIR}/src/tsf/zzhuyin.ico"
-            --out-dir "${ZZHUYIN_MACOS_RES_DIR}"
-        DEPENDS
-            "${CMAKE_CURRENT_SOURCE_DIR}/tools/make_macos_icons.py"
-            "${CMAKE_CURRENT_SOURCE_DIR}/src/tsf/zzhuyin.ico"
-        COMMENT "Generating macOS .icns and HiDPI menu bar icons"
-        VERBATIM
-    )
+    set(ZZHUYIN_MACOS_ICNS "${CMAKE_CURRENT_SOURCE_DIR}/src/macos/Resources/zzhuyin.icns")
+    set(ZZHUYIN_MACOS_MENU_TIFF "${CMAKE_CURRENT_SOURCE_DIR}/src/macos/Resources/zzhuyin_menu.tiff")
     set_source_files_properties(
         "${ZZHUYIN_MACOS_ICNS}"
         "${ZZHUYIN_MACOS_MENU_TIFF}"
-        "${ZZHUYIN_MACOS_MENU_SIMP_TIFF}"
-        PROPERTIES GENERATED TRUE MACOSX_PACKAGE_LOCATION "Resources"
+        PROPERTIES MACOSX_PACKAGE_LOCATION "Resources"
     )
     set_source_files_properties(
         src/macos/Resources/zh_TW.lproj/InfoPlist.strings
@@ -368,7 +351,6 @@ if(APPLE)
         src/macos/ZZhuyinInputController.mm
         "${ZZHUYIN_MACOS_ICNS}"
         "${ZZHUYIN_MACOS_MENU_TIFF}"
-        "${ZZHUYIN_MACOS_MENU_SIMP_TIFF}"
         src/macos/Resources/zh_TW.lproj/InfoPlist.strings
         src/macos/Resources/en.lproj/InfoPlist.strings
     )

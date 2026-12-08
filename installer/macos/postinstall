@@ -3,8 +3,10 @@ set -eu
 
 APP_BIN="/Library/Input Methods/ZZhuyin.app/Contents/MacOS/ZZhuyin"
 
-# Terminate any running ZZhuyin input method process so macOS reloads the updated bundle.
+# Terminate any running ZZhuyin input method process and refresh TextInputMenuAgent
+# so macOS reloads the updated bundle, Info.plist, and Menu Bar icons.
 /usr/bin/pkill -x ZZhuyin 2>/dev/null || true
+/usr/bin/pkill -x TextInputMenuAgent 2>/dev/null || true
 
 # Register and enable ZZhuyin in the active console user's live TIS session
 # so it appears immediately in the Menu Bar Input Menu without requiring logout.
