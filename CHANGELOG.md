@@ -7,6 +7,9 @@
 ## [0.3.8] - 2026-12-08
 
 ### 新增與改進
+- **工作列與狀態列圖示解析度提升至 `128×128`（Windows / Linux / macOS）**：
+  - **Windows (TSF)**：於 [src/tsf/lang_bar.cpp](src/tsf/lang_bar.cpp) 將輸入狀態圖示畫布由 `64×64` 升級為 **`128×128`** 抗鋸齒圓角鍵帽設計（含超取樣字形遮罩與漸層鍵面），並更新 [src/tsf/zzhuyin.ico](src/tsf/zzhuyin.ico) 與 [tools/make_windows_ico.py](tools/make_windows_ico.py)。
+  - **Linux (IBus)**：於 [tools/make_linux_icons.py](tools/make_linux_icons.py) 將 SVG 狀態圖示尺寸由 `64×64` 提升至 **`128×128`**（加入漸層鍵面並將簡體字元統一為 `簡`）。
 - **macOS 選單列與應用程式圖示改為「`ㄅ`」與「`簡`」（移除 `Z` 圖示）**：
   - 重寫 [tools/make_macos_icons.py](tools/make_macos_icons.py)，改以原生 AppKit 繪製繁體中文 **`ㄅ`**（青色鍵帽）與簡體中文 **`簡`**（赤陶色鍵帽）HiDPI 選單列圖示（`zzhuyin_menu.tiff` / `zzhuyin_menu_simp.tiff`）及應用程式圖示（`zzhuyin.icns`），不再從 Windows 品牌 `Z` 圖示（`zzhuyin.ico`）轉換，切換繁／簡體輸出時正確顯示 `ㄅ` 與 `簡`。
   - 同步更新 [src/macos/MacModeIcon.mm](src/macos/MacModeIcon.mm) 選單內模式圖示字元為 **`ㄅ`／`簡`**。
