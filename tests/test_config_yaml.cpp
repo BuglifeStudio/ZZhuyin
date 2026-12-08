@@ -10,6 +10,7 @@ TEST(ConfigYamlRoundTrip) {
     in_cfg.engine.default_native_mode = false;
     in_cfg.engine.orientation = zzhuyin::CandidateOrientation::Horizontal;
     in_cfg.engine.prompt_associate_phrase = true;
+    in_cfg.engine.associate_page_key = zzhuyin::AssociatePageKey::Tab;
     in_cfg.engine.output_simplified = true;
     in_cfg.engine.enable_punctuation_input = false;
     in_cfg.engine.enable_warning_beep = false;
@@ -22,6 +23,11 @@ TEST(ConfigYamlRoundTrip) {
     in_cfg.engine.charset_filter.allow_cns = true;
     in_cfg.engine.charset_filter.include_hkscs = true;
     in_cfg.ui.font_size_pt = 18;
+    in_cfg.ui.font_family = "Microsoft JhengHei";
+    in_cfg.ui.light_bg_rgb = 0xFFF8E7u;
+    in_cfg.ui.light_text_rgb = 0x112233u;
+    in_cfg.ui.dark_bg_rgb = 0x101820u;
+    in_cfg.ui.dark_text_rgb = 0xFFEEDDu;
     in_cfg.ui.theme_mode = zzhuyin::ThemeMode::Dark;
     in_cfg.ui.dark_theme = true;
 
@@ -33,6 +39,7 @@ TEST(ConfigYamlRoundTrip) {
     EXPECT_EQ(parsed.engine.default_native_mode, in_cfg.engine.default_native_mode);
     EXPECT_EQ(parsed.engine.orientation, in_cfg.engine.orientation);
     EXPECT_EQ(parsed.engine.prompt_associate_phrase, in_cfg.engine.prompt_associate_phrase);
+    EXPECT_EQ(parsed.engine.associate_page_key, in_cfg.engine.associate_page_key);
     EXPECT_EQ(parsed.engine.output_simplified, in_cfg.engine.output_simplified);
     EXPECT_EQ(parsed.engine.enable_punctuation_input, in_cfg.engine.enable_punctuation_input);
     EXPECT_EQ(parsed.engine.enable_warning_beep, in_cfg.engine.enable_warning_beep);
@@ -45,7 +52,19 @@ TEST(ConfigYamlRoundTrip) {
     EXPECT_EQ(parsed.engine.charset_filter.allow_cns, in_cfg.engine.charset_filter.allow_cns);
     EXPECT_EQ(parsed.engine.charset_filter.include_hkscs, in_cfg.engine.charset_filter.include_hkscs);
     EXPECT_EQ(parsed.ui.font_size_pt, 18);
+    EXPECT_EQ(parsed.ui.font_family, "Microsoft JhengHei");
+    EXPECT_EQ(parsed.ui.light_bg_rgb, 0xFFF8E7u);
+    EXPECT_EQ(parsed.ui.light_text_rgb, 0x112233u);
+    EXPECT_EQ(parsed.ui.dark_bg_rgb, 0x101820u);
+    EXPECT_EQ(parsed.ui.dark_text_rgb, 0xFFEEDDu);
     EXPECT_EQ(parsed.ui.dark_theme, true);
+
+    parsed.ui.ResetCandidateAppearance();
+    EXPECT_EQ(parsed.ui.font_family, "");
+    EXPECT_EQ(parsed.ui.light_bg_rgb, zzhuyin::UiConfig::kDefaultLightBgRgb);
+    EXPECT_EQ(parsed.ui.light_text_rgb, zzhuyin::UiConfig::kDefaultLightTextRgb);
+    EXPECT_EQ(parsed.ui.dark_bg_rgb, zzhuyin::UiConfig::kDefaultDarkBgRgb);
+    EXPECT_EQ(parsed.ui.dark_text_rgb, zzhuyin::UiConfig::kDefaultDarkTextRgb);
 }
 
 TEST(ConfigYamlBomCommentsAndClamp) {

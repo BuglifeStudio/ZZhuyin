@@ -16,6 +16,7 @@ NSString* const kKeyIncludeExtB             = @"IncludeExtB";
 NSString* const kKeyAllowCns                = @"AllowCns";
 NSString* const kKeyIncludeHkscs            = @"IncludeHkscs";
 NSString* const kKeyPromptAssociatePhrase   = @"PromptAssociatePhrase";
+NSString* const kKeyAssociatePageKey        = @"AssociatePageKey";
 NSString* const kKeyDefaultNativeMode       = @"DefaultNativeMode";
 NSString* const kKeyEnablePunctuationInput  = @"EnablePunctuationInput";
 NSString* const kKeyEnableWarningBeep       = @"EnableWarningBeep";
@@ -25,6 +26,11 @@ NSString* const kKeyIgnoreCapsLock          = @"IgnoreCapsLock";
 NSString* const kKeyOutputSimplified        = @"OutputSimplified";
 NSString* const kKeyCandidateOrientation    = @"CandidateOrientation";
 NSString* const kKeyFontSizePt              = @"FontSizePt";
+NSString* const kKeyFontFamily              = @"FontFamily";
+NSString* const kKeyCandLightBgRgb          = @"CandidateLightBgRgb";
+NSString* const kKeyCandLightTextRgb        = @"CandidateLightTextRgb";
+NSString* const kKeyCandDarkBgRgb           = @"CandidateDarkBgRgb";
+NSString* const kKeyCandDarkTextRgb         = @"CandidateDarkTextRgb";
 NSString* const kKeyThemeMode               = @"ThemeMode";
 NSString* const kKeyDarkTheme               = @"DarkTheme";
 
@@ -82,6 +88,11 @@ PersistedConfig MacConfigStore::Load(const char* suite_name) {
 
         cfg.engine.prompt_associate_phrase =
             ReadBool(defaults, kKeyPromptAssociatePhrase, cfg.engine.prompt_associate_phrase);
+        const int assoc_key_val =
+            ReadInt(defaults, kKeyAssociatePageKey, static_cast<int>(cfg.engine.associate_page_key));
+        if (assoc_key_val >= 0 && assoc_key_val <= 2) {
+            cfg.engine.associate_page_key = static_cast<AssociatePageKey>(assoc_key_val);
+        }
         cfg.engine.default_native_mode =
             ReadBool(defaults, kKeyDefaultNativeMode, cfg.engine.default_native_mode);
         cfg.engine.enable_punctuation_input =
@@ -105,6 +116,26 @@ PersistedConfig MacConfigStore::Load(const char* suite_name) {
 
         const int font_pt = ReadInt(defaults, kKeyFontSizePt, cfg.ui.font_size_pt);
         cfg.ui.font_size_pt = std::clamp(font_pt, UiConfig::kMinFontSizePt, UiConfig::kMaxFontSizePt);
+
+        id fontFamilyObj = [defaults objectForKey:kKeyFontFamily];
+        if ([fontFamilyObj isKindOfClass:[NSString class]]) {
+            const char* utf8 = [(NSString*)fontFamilyObj UTF8String];
+            if (utf8) {
+                cfg.ui.font_family = utf8;
+            }
+        }
+        if ([defaults objectForKey:kKeyCandLightBgRgb] != nil) {
+            cfg.ui.light_bg_rgb = static_cast<uint32_t>(ReadInt(defaults, kKeyCandLightBgRgb, static_cast<int>(cfg.ui.light_bg_rgb))) & 0xFFFFFFu;
+        }
+        if ([defaults objectForKey:kKeyCandLightTextRgb] != nil) {
+            cfg.ui.light_text_rgb = static_cast<uint32_t>(ReadInt(defaults, kKeyCandLightTextRgb, static_cast<int>(cfg.ui.light_text_rgb))) & 0xFFFFFFu;
+        }
+        if ([defaults objectForKey:kKeyCandDarkBgRgb] != nil) {
+            cfg.ui.dark_bg_rgb = static_cast<uint32_t>(ReadInt(defaults, kKeyCandDarkBgRgb, static_cast<int>(cfg.ui.dark_bg_rgb))) & 0xFFFFFFu;
+        }
+        if ([defaults objectForKey:kKeyCandDarkTextRgb] != nil) {
+            cfg.ui.dark_text_rgb = static_cast<uint32_t>(ReadInt(defaults, kKeyCandDarkTextRgb, static_cast<int>(cfg.ui.dark_text_rgb))) & 0xFFFFFFu;
+        }
 
         id themeObj = [defaults objectForKey:kKeyThemeMode];
         if ([themeObj isKindOfClass:[NSNumber class]]) {
@@ -139,6 +170,7 @@ bool MacConfigStore::Save(const PersistedConfig& cfg, const char* suite_name) {
         [defaults setBool:(cfg.engine.charset_filter.allow_cns ? YES : NO) forKey:kKeyAllowCns];
         [defaults setBool:(cfg.engine.charset_filter.include_hkscs ? YES : NO) forKey:kKeyIncludeHkscs];
         [defaults setBool:(cfg.engine.prompt_associate_phrase ? YES : NO) forKey:kKeyPromptAssociatePhrase];
+        [defaults setInteger:static_cast<NSInteger>(cfg.engine.associate_page_key) forKey:kKeyAssociatePageKey];
         [defaults setBool:(cfg.engine.default_native_mode ? YES : NO) forKey:kKeyDefaultNativeMode];
         [defaults setBool:(cfg.engine.enable_punctuation_input ? YES : NO) forKey:kKeyEnablePunctuationInput];
         [defaults setBool:(cfg.engine.enable_warning_beep ? YES : NO) forKey:kKeyEnableWarningBeep];
@@ -149,6 +181,12 @@ bool MacConfigStore::Save(const PersistedConfig& cfg, const char* suite_name) {
         [defaults setInteger:static_cast<NSInteger>(cfg.engine.orientation) forKey:kKeyCandidateOrientation];
         [defaults setInteger:std::clamp(cfg.ui.font_size_pt, UiConfig::kMinFontSizePt, UiConfig::kMaxFontSizePt)
                       forKey:kKeyFontSizePt];
+        NSString* fontFamilyStr = [NSString stringWithUTF8String:cfg.ui.font_family.c_str()];
+        [defaults setObject:(fontFamilyStr ? fontFamilyStr : @"") forKey:kKeyFontFamily];
+        [defaults setInteger:static_cast<NSInteger>(cfg.ui.light_bg_rgb & 0xFFFFFFu) forKey:kKeyCandLightBgRgb];
+        [defaults setInteger:static_cast<NSInteger>(cfg.ui.light_text_rgb & 0xFFFFFFu) forKey:kKeyCandLightTextRgb];
+        [defaults setInteger:static_cast<NSInteger>(cfg.ui.dark_bg_rgb & 0xFFFFFFu) forKey:kKeyCandDarkBgRgb];
+        [defaults setInteger:static_cast<NSInteger>(cfg.ui.dark_text_rgb & 0xFFFFFFu) forKey:kKeyCandDarkTextRgb];
         [defaults setInteger:static_cast<NSInteger>(cfg.ui.theme_mode) forKey:kKeyThemeMode];
         [defaults setBool:((cfg.ui.theme_mode == ThemeMode::Dark || cfg.ui.dark_theme) ? YES : NO)
                    forKey:kKeyDarkTheme];

@@ -119,11 +119,17 @@ int main() {
         zzhuyin::tsf::PersistedConfig in_cfg{};
         in_cfg.engine.layout = zzhuyin::KeyboardLayout::Eten;
         in_cfg.engine.prompt_associate_phrase = true;
+        in_cfg.engine.associate_page_key = zzhuyin::AssociatePageKey::Enter;
         in_cfg.engine.charset_filter.include_ext_a = true;
         in_cfg.engine.ignore_capslock = true;
         in_cfg.engine.output_simplified = true;
         in_cfg.engine.orientation = zzhuyin::CandidateOrientation::Horizontal;
         in_cfg.ui.font_size_pt = 16;
+        in_cfg.ui.font_family = "Microsoft JhengHei";
+        in_cfg.ui.light_bg_rgb = 0xFAFAFAu;
+        in_cfg.ui.light_text_rgb = 0x101010u;
+        in_cfg.ui.dark_bg_rgb = 0x181818u;
+        in_cfg.ui.dark_text_rgb = 0xEEEEEEu;
         in_cfg.ui.theme_mode = zzhuyin::ThemeMode::Dark;
         in_cfg.ui.dark_theme = true;
 
@@ -134,11 +140,17 @@ int main() {
             const auto out_cfg = zzhuyin::tsf::ConfigStore::Load(kTestKey);
             if (out_cfg.engine.layout != zzhuyin::KeyboardLayout::Eten ||
                 !out_cfg.engine.prompt_associate_phrase ||
+                out_cfg.engine.associate_page_key != zzhuyin::AssociatePageKey::Enter ||
                 !out_cfg.engine.charset_filter.include_ext_a ||
                 !out_cfg.engine.ignore_capslock ||
                 !out_cfg.engine.output_simplified ||
                 out_cfg.engine.orientation != zzhuyin::CandidateOrientation::Horizontal ||
                 out_cfg.ui.font_size_pt != 16 ||
+                out_cfg.ui.font_family != "Microsoft JhengHei" ||
+                out_cfg.ui.light_bg_rgb != 0xFAFAFAu ||
+                out_cfg.ui.light_text_rgb != 0x101010u ||
+                out_cfg.ui.dark_bg_rgb != 0x181818u ||
+                out_cfg.ui.dark_text_rgb != 0xEEEEEEu ||
                 out_cfg.ui.theme_mode != zzhuyin::ThemeMode::Dark ||
                 !out_cfg.ui.dark_theme) {
                 std::cerr << "ConfigStore round-trip mismatch\n";
@@ -174,8 +186,14 @@ int main() {
             parsed.engine.default_native_mode != in_cfg.engine.default_native_mode ||
             parsed.engine.orientation != in_cfg.engine.orientation ||
             parsed.ui.font_size_pt != in_cfg.ui.font_size_pt ||
+            parsed.ui.font_family != in_cfg.ui.font_family ||
+            parsed.ui.light_bg_rgb != in_cfg.ui.light_bg_rgb ||
+            parsed.ui.light_text_rgb != in_cfg.ui.light_text_rgb ||
+            parsed.ui.dark_bg_rgb != in_cfg.ui.dark_bg_rgb ||
+            parsed.ui.dark_text_rgb != in_cfg.ui.dark_text_rgb ||
             parsed.ui.dark_theme != in_cfg.ui.dark_theme ||
             parsed.engine.prompt_associate_phrase != in_cfg.engine.prompt_associate_phrase ||
+            parsed.engine.associate_page_key != in_cfg.engine.associate_page_key ||
             parsed.engine.ignore_capslock != in_cfg.engine.ignore_capslock ||
             parsed.engine.output_simplified != in_cfg.engine.output_simplified ||
             parsed.engine.enable_punctuation_input != in_cfg.engine.enable_punctuation_input ||

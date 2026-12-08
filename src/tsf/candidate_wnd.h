@@ -1,9 +1,11 @@
 #pragma once
 
 #include "core/types.h"
+#include "shared/config.h"
 
 #include <windows.h>
 #include <functional>
+#include <string>
 #include <vector>
 
 namespace zzhuyin::tsf {
@@ -21,6 +23,12 @@ public:
 
     void SetOrientation(zzhuyin::CandidateOrientation orientation);
     void SetFontSizePt(int font_size_pt);
+    void SetFontFamily(const std::string& font_family_utf8);
+    void SetColors(
+        uint32_t light_bg_rgb,
+        uint32_t light_text_rgb,
+        uint32_t dark_bg_rgb,
+        uint32_t dark_text_rgb);
     void SetDarkTheme(bool dark);
 
     void Update(const CandidateView& view, const RECT& caret_rect, HWND owner_hwnd = nullptr);
@@ -49,6 +57,11 @@ private:
     HFONT font_ = nullptr;
     UINT dpi_ = 96;
     int font_size_pt_ = 12;
+    std::wstring font_family_;
+    uint32_t light_bg_rgb_   = zzhuyin::UiConfig::kDefaultLightBgRgb;
+    uint32_t light_text_rgb_ = zzhuyin::UiConfig::kDefaultLightTextRgb;
+    uint32_t dark_bg_rgb_    = zzhuyin::UiConfig::kDefaultDarkBgRgb;
+    uint32_t dark_text_rgb_  = zzhuyin::UiConfig::kDefaultDarkTextRgb;
     bool dark_theme_ = false;
     zzhuyin::CandidateOrientation orientation_ = zzhuyin::CandidateOrientation::Vertical;
 

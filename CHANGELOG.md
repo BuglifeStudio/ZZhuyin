@@ -4,6 +4,25 @@
 
 ---
 
+## [0.3.7] - 2026-12-08
+
+### 新增與改進
+- **新增「相關字詞換頁鍵」設定（Windows / macOS / Linux 三平台同步）**：
+  - 於核心引擎 [src/core/types.h](src/core/types.h) 與 [src/core/engine.cpp](src/core/engine.cpp) 新增 `AssociatePageKey`（預設 `Space`，可選 `Enter` 或 `Tab`），讓使用者在開啟「提示相關字詞」時可自訂相關字詞翻頁鍵（選擇 `Enter` 或 `Tab` 時單按 `Space` 不再攔截翻頁；無相關字詞視窗時 `Tab` 正常透傳）。
+  - 於三平台「一般」設定分頁加入「**相關字詞換頁鍵**」下拉選單，僅在勾選「提示相關字詞」時顯示、取消勾選時自動隱藏，並完整支援 Registry／`NSUserDefaults`／YAML 設定檔持久化與單元測試。
+- **新增「候選字」外觀設定分頁（Windows / macOS / Linux 三平台同步）**：
+  - **共用設定與 YAML 匯出入**（[src/shared/config.h](src/shared/config.h)、[src/shared/config_yaml.cpp](src/shared/config_yaml.cpp)）：於 `UiConfig` 新增自訂候選字字型（`font_family`）、淺色主題背景／文字顏色（`light_bg_rgb`、`light_text_rgb`，預設 `#FCFCFC` / `#202020`）、深色主題背景／文字顏色（`dark_bg_rgb`、`dark_text_rgb`，預設 `#202020` / `#F0F0F0`）及 `ResetCandidateAppearance()`，支援 YAML 設定檔跨平台互通。
+  - **Windows (TSF)**：於 [src/tsf/settings_dlg.cpp](src/tsf/settings_dlg.cpp) 新增「候選字」分頁（系統字型下拉選單、淺／深色 `ChooseColorW` 選色器、雙主題即時預覽與「還原預設」按鈕）及設定視窗底部「**套用(A)**」按鈕（不關閉視窗即時套用設定），並於 [src/tsf/config_reg.cpp](src/tsf/config_reg.cpp) 與 [src/tsf/candidate_wnd.cpp](src/tsf/candidate_wnd.cpp) 持久化與即時套用至候選字視窗。
+  - **macOS (IMK)**：於 [src/macos/MacSettingsWindow.mm](src/macos/MacSettingsWindow.mm) 新增「候選字」分頁（系統字型下拉選單、原生 `NSColorWell` 選色器、雙主題即時預覽與「還原預設」按鈕）及底部「**套用**」按鈕，並於 [src/macos/MacConfigStore.mm](src/macos/MacConfigStore.mm) 與 [src/macos/MacCandidatePanel.mm](src/macos/MacCandidatePanel.mm) 持久化與即時套用。
+  - **Linux (IBus / GTK4)**：於 [src/linux/setup/main.cpp](src/linux/setup/main.cpp) 新增「候選字」分頁（可搜尋 Pango 字型選單、淺／深色 `GtkColorButton` 選色器、Cairo 雙主題即時預覽與「還原預設」按鈕），完整持久化至 `config.yaml`。
+  - 擴充 [tests/test_config_yaml.cpp](tests/test_config_yaml.cpp) 與 [tests/test_tsf_smoke.cpp](tests/test_tsf_smoke.cpp) 驗證候選字外觀設定的 YAML 與 Windows Registry 往返讀寫及一鍵還原預設值。
+- **強化 Windows (TSF) 遠端桌面（RDP）與鎖定解鎖後狀態回復與診斷（Issue #2）**：
+  - 於 [src/tsf/text_service.cpp](src/tsf/text_service.cpp) 的 `OnSetFocus` 主動重同步 `GUID_COMPARTMENT_KEYBOARD_OPENCLOSE` 與焦點 `ITfContext`，並監聽 `WM_WTSSESSION_CHANGE`（透過動態載入 `wtsapi32.dll` 註冊 `WTS_REMOTE_CONNECT`／`WTS_SESSION_UNLOCK` 等事件）於工作階段重連或解鎖時自動清理殘留組字並重建狀態。
+  - 於 `ApplyOutput` 檢查 `RequestEditSession` 回傳結果，失敗時自動重置組字狀態並回傳未吃鍵（`*pfEaten = FALSE`），避免異常時吞鍵導致無法輸入。
+  - 新增可選診斷紀錄模組 [src/tsf/tsf_debug_log.h](src/tsf/tsf_debug_log.h) / [src/tsf/tsf_debug_log.cpp](src/tsf/tsf_debug_log.cpp)（預設關閉、零 I/O 開銷；建立 `%LOCALAPPDATA%\ZZhuyin\debug_tsf.flag` 或設定 `ZZHUYIN_TSF_LOG=1` 即輸出 TSF 事件與按鍵狀態至 `%LOCALAPPDATA%\ZZhuyin\tsf_debug.log`，不記錄輸入文字內容）。
+
+---
+
 ## [0.3.6] - 2026-12-07
 
 ### 新增與改進

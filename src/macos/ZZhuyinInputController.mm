@@ -142,6 +142,13 @@ bool IsRestrictedToAsciiInputMode(NSString* mode) {
     MacCandidatePanel* candPanel = [MacCandidatePanel sharedPanel];
     candPanel.orientation = cfg.engine.orientation;
     candPanel.fontSizePt = cfg.ui.font_size_pt;
+    candPanel.fontFamily = cfg.ui.font_family.empty()
+        ? nil
+        : [NSString stringWithUTF8String:cfg.ui.font_family.c_str()];
+    candPanel.lightBgRgb = cfg.ui.light_bg_rgb;
+    candPanel.lightTextRgb = cfg.ui.light_text_rgb;
+    candPanel.darkBgRgb = cfg.ui.dark_bg_rgb;
+    candPanel.darkTextRgb = cfg.ui.dark_text_rgb;
     candPanel.darkTheme = isDark;
 
     MacSymbolPanel* symPanel = [MacSymbolPanel sharedPanel];

@@ -17,6 +17,10 @@ std::wstring ToWide(const std::u16string& s) {
     return std::wstring(reinterpret_cast<const wchar_t*>(s.data()), s.size());
 }
 
+COLORREF RgbHexToColorRef(uint32_t rgb) {
+    return RGB((rgb >> 16) & 0xFFu, (rgb >> 8) & 0xFFu, rgb & 0xFFu);
+}
+
 UINT QueryWindowDpi(HWND hwnd) {
     HMODULE user32 = GetModuleHandleW(L"user32.dll");
     if (user32) {
@@ -54,6 +58,44 @@ void CandidateWindow::SetFontSizePt(int font_size_pt) {
     }
 }
 
+void CandidateWindow::SetFontFamily(const std::string& font_family_utf8) {
+    std::wstring wide;
+    if (!font_family_utf8.empty()) {
+        const int needed = MultiByteToWideChar(
+            CP_UTF8, 0, font_family_utf8.data(),
+            static_cast<int>(font_family_utf8.size()), nullptr, 0);
+        if (needed > 0) {
+            wide.resize(static_cast<size_t>(needed));
+            MultiByteToWideChar(
+                CP_UTF8, 0, font_family_utf8.data(),
+                static_cast<int>(font_family_utf8.size()), wide.data(), needed);
+        }
+    }
+    if (wide != font_family_) {
+        font_family_ = std::move(wide);
+        if (hwnd_) {
+            RebuildFont();
+            if (view_.active) {
+                InvalidateRect(hwnd_, nullptr, FALSE);
+            }
+        }
+    }
+}
+
+void CandidateWindow::SetColors(
+    uint32_t light_bg_rgb,
+    uint32_t light_text_rgb,
+    uint32_t dark_bg_rgb,
+    uint32_t dark_text_rgb) {
+    light_bg_rgb_   = light_bg_rgb & 0xFFFFFFu;
+    light_text_rgb_ = light_text_rgb & 0xFFFFFFu;
+    dark_bg_rgb_    = dark_bg_rgb & 0xFFFFFFu;
+    dark_text_rgb_  = dark_text_rgb & 0xFFFFFFu;
+    if (hwnd_ && view_.active) {
+        InvalidateRect(hwnd_, nullptr, FALSE);
+    }
+}
+
 void CandidateWindow::SetDarkTheme(bool dark) {
     if (dark_theme_ != dark) {
         dark_theme_ = dark;
@@ -73,7 +115,10 @@ void CandidateWindow::RebuildFont() {
     lf.lfWeight = FW_NORMAL;
     lf.lfCharSet = DEFAULT_CHARSET;
     lf.lfQuality = CLEARTYPE_QUALITY;
-    wcsncpy_s(lf.lfFaceName, L"Microsoft JhengHei UI", _TRUNCATE);
+    const wchar_t* face = font_family_.empty()
+        ? L"Microsoft JhengHei UI"
+        : font_family_.c_str();
+    wcsncpy_s(lf.lfFaceName, face, _TRUNCATE);
     font_ = CreateFontIndirectW(&lf);
 }
 
@@ -328,11 +373,11 @@ void CandidateWindow::Paint(HDC hdc) {
     HBITMAP mem_bmp = CreateCompatibleBitmap(hdc, width, height);
     HGDIOBJ old_bmp = SelectObject(mem_dc, mem_bmp);
 
-    const COLORREF bg_col       = dark_theme_ ? RGB(32, 32, 32)   : RGB(252, 252, 252);
+    const COLORREF bg_col       = RgbHexToColorRef(dark_theme_ ? dark_bg_rgb_ : light_bg_rgb_);
     const COLORREF sel_bg_col   = dark_theme_ ? RGB(15, 118, 110) : RGB(0, 120, 215);
     const COLORREF hov_bg_col   = dark_theme_ ? RGB(52, 52, 52)   : RGB(229, 241, 251);
-    const COLORREF text_col     = dark_theme_ ? RGB(240, 240, 240): RGB(32, 32, 32);
-    const COLORREF hov_text_col = dark_theme_ ? RGB(255, 255, 255): RGB(24, 24, 24);
+    const COLORREF text_col     = RgbHexToColorRef(dark_theme_ ? dark_text_rgb_ : light_text_rgb_);
+    const COLORREF hov_text_col = text_col;
     const COLORREF footer_col   = dark_theme_ ? RGB(165, 165, 165): RGB(110, 110, 110);
 
     HBRUSH bg_brush = CreateSolidBrush(bg_col);

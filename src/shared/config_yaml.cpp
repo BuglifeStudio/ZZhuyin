@@ -115,6 +115,32 @@ bool ParseOrientation(std::string_view raw, CandidateOrientation& out) {
     return false;
 }
 
+const char* AssociatePageKeyToYamlName(AssociatePageKey key) {
+    switch (key) {
+        case AssociatePageKey::Enter:      return "enter";
+        case AssociatePageKey::Tab:   return "tab";
+        case AssociatePageKey::Space:
+        default:                           return "space";
+    }
+}
+
+bool ParseAssociatePageKey(std::string_view raw, AssociatePageKey& out) {
+    const std::string v = ToLowerAscii(StripQuotes(raw));
+    if (v == "space" || v == "0") {
+        out = AssociatePageKey::Space;
+        return true;
+    }
+    if (v == "enter" || v == "return" || v == "1") {
+        out = AssociatePageKey::Enter;
+        return true;
+    }
+    if (v == "tab" || v == "2") {
+        out = AssociatePageKey::Tab;
+        return true;
+    }
+    return false;
+}
+
 const char* ThemeModeToYamlName(ThemeMode mode) {
     switch (mode) {
         case ThemeMode::Light:  return "light";
@@ -141,6 +167,82 @@ bool ParseThemeMode(std::string_view raw, ThemeMode& out) {
     return false;
 }
 
+std::string EscapeYamlString(std::string_view s) {
+    std::string out;
+    out.reserve(s.size() + 2);
+    out.push_back('"');
+    for (char ch : s) {
+        if (ch == '\\' || ch == '"') {
+            out.push_back('\\');
+            out.push_back(ch);
+        } else if (ch != '\r' && ch != '\n') {
+            out.push_back(ch);
+        }
+    }
+    out.push_back('"');
+    return out;
+}
+
+std::string UnescapeYamlString(std::string_view raw) {
+    raw = Trim(raw);
+    if (raw.size() >= 2 && raw.front() == '"' && raw.back() == '"') {
+        raw.remove_prefix(1);
+        raw.remove_suffix(1);
+        std::string out;
+        out.reserve(raw.size());
+        for (size_t i = 0; i < raw.size(); ++i) {
+            if (raw[i] == '\\' && i + 1 < raw.size()) {
+                ++i;
+                out.push_back(raw[i]);
+            } else {
+                out.push_back(raw[i]);
+            }
+        }
+        return out;
+    }
+    if (raw.size() >= 2 && raw.front() == '\'' && raw.back() == '\'') {
+        raw.remove_prefix(1);
+        raw.remove_suffix(1);
+        return std::string(raw);
+    }
+    return std::string(raw);
+}
+
+std::string FormatHexRgb(uint32_t rgb) {
+    static constexpr char kHex[] = "0123456789ABCDEF";
+    const uint32_t v = rgb & 0xFFFFFFu;
+    std::string out = "\"#000000\"";
+    out[2] = kHex[(v >> 20) & 0xFu];
+    out[3] = kHex[(v >> 16) & 0xFu];
+    out[4] = kHex[(v >> 12) & 0xFu];
+    out[5] = kHex[(v >> 8) & 0xFu];
+    out[6] = kHex[(v >> 4) & 0xFu];
+    out[7] = kHex[v & 0xFu];
+    return out;
+}
+
+bool ParseHexRgb(std::string_view raw, uint32_t& out_rgb) {
+    std::string_view s = StripQuotes(raw);
+    if (!s.empty() && s.front() == '#') {
+        s.remove_prefix(1);
+    } else if (s.size() >= 2 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) {
+        s.remove_prefix(2);
+    }
+    if (s.size() != 6) {
+        return false;
+    }
+    uint32_t val = 0;
+    for (char ch : s) {
+        val <<= 4;
+        if (ch >= '0' && ch <= '9') val |= static_cast<uint32_t>(ch - '0');
+        else if (ch >= 'a' && ch <= 'f') val |= static_cast<uint32_t>(ch - 'a' + 10);
+        else if (ch >= 'A' && ch <= 'F') val |= static_cast<uint32_t>(ch - 'A' + 10);
+        else return false;
+    }
+    out_rgb = val & 0xFFFFFFu;
+    return true;
+}
+
 } // namespace
 
 std::string ConfigSerializer::ToYaml(const PersistedConfig& cfg) {
@@ -150,9 +252,15 @@ std::string ConfigSerializer::ToYaml(const PersistedConfig& cfg) {
         << "default_native_mode: " << (cfg.engine.default_native_mode ? "true" : "false") << "\n"
         << "candidate_orientation: " << OrientationToYamlName(cfg.engine.orientation) << "\n"
         << "font_size_pt: " << std::clamp(cfg.ui.font_size_pt, UiConfig::kMinFontSizePt, UiConfig::kMaxFontSizePt) << "\n"
+        << "font_family: " << EscapeYamlString(cfg.ui.font_family) << "\n"
+        << "candidate_light_bg_color: " << FormatHexRgb(cfg.ui.light_bg_rgb) << "\n"
+        << "candidate_light_text_color: " << FormatHexRgb(cfg.ui.light_text_rgb) << "\n"
+        << "candidate_dark_bg_color: " << FormatHexRgb(cfg.ui.dark_bg_rgb) << "\n"
+        << "candidate_dark_text_color: " << FormatHexRgb(cfg.ui.dark_text_rgb) << "\n"
         << "theme_mode: " << ThemeModeToYamlName(cfg.ui.theme_mode) << "\n"
         << "dark_theme: " << ((cfg.ui.theme_mode == ThemeMode::Dark || cfg.ui.dark_theme) ? "true" : "false") << "\n"
         << "prompt_associate_phrase: " << (cfg.engine.prompt_associate_phrase ? "true" : "false") << "\n"
+        << "associate_page_key: " << AssociatePageKeyToYamlName(cfg.engine.associate_page_key) << "\n"
         << "output_simplified: " << (cfg.engine.output_simplified ? "true" : "false") << "\n"
         << "enable_punctuation_input: " << (cfg.engine.enable_punctuation_input ? "true" : "false") << "\n"
         << "enable_warning_beep: " << (cfg.engine.enable_warning_beep ? "true" : "false") << "\n"
@@ -243,6 +351,21 @@ bool ConfigSerializer::FromYaml(const std::string& yaml_text, PersistedConfig& o
                 parsed.ui.font_size_pt = std::clamp(ival, UiConfig::kMinFontSizePt, UiConfig::kMaxFontSizePt);
                 ++recognized_keys;
             }
+        } else if (full_key == "font_family") {
+            parsed.ui.font_family = UnescapeYamlString(val);
+            ++recognized_keys;
+        } else if (full_key == "candidate_light_bg_color") {
+            uint32_t rgb = 0;
+            if (ParseHexRgb(val, rgb)) { parsed.ui.light_bg_rgb = rgb; ++recognized_keys; }
+        } else if (full_key == "candidate_light_text_color") {
+            uint32_t rgb = 0;
+            if (ParseHexRgb(val, rgb)) { parsed.ui.light_text_rgb = rgb; ++recognized_keys; }
+        } else if (full_key == "candidate_dark_bg_color") {
+            uint32_t rgb = 0;
+            if (ParseHexRgb(val, rgb)) { parsed.ui.dark_bg_rgb = rgb; ++recognized_keys; }
+        } else if (full_key == "candidate_dark_text_color") {
+            uint32_t rgb = 0;
+            if (ParseHexRgb(val, rgb)) { parsed.ui.dark_text_rgb = rgb; ++recognized_keys; }
         } else if (full_key == "theme_mode") {
             ThemeMode tm = ThemeMode::System;
             if (ParseThemeMode(val, tm)) {
@@ -261,6 +384,8 @@ bool ConfigSerializer::FromYaml(const std::string& yaml_text, PersistedConfig& o
             }
         } else if (full_key == "prompt_associate_phrase") {
             if (ParseBool(val, bval)) { parsed.engine.prompt_associate_phrase = bval; ++recognized_keys; }
+        } else if (full_key == "associate_page_key") {
+            if (ParseAssociatePageKey(val, parsed.engine.associate_page_key)) ++recognized_keys;
         } else if (full_key == "output_simplified") {
             if (ParseBool(val, bval)) { parsed.engine.output_simplified = bval; ++recognized_keys; }
         } else if (full_key == "enable_punctuation_input") {
@@ -312,6 +437,82 @@ bool ConfigSerializer::ImportYamlFile(
     oss << ifs.rdbuf();
     if (!ifs.good() && !ifs.eof()) return false;
     return FromYaml(oss.str(), out_cfg);
+}
+
+std::string EscapeYamlString(std::string_view s) {
+    std::string out;
+    out.reserve(s.size() + 2);
+    out.push_back('"');
+    for (char ch : s) {
+        if (ch == '\\' || ch == '"') {
+            out.push_back('\\');
+            out.push_back(ch);
+        } else if (ch != '\r' && ch != '\n') {
+            out.push_back(ch);
+        }
+    }
+    out.push_back('"');
+    return out;
+}
+
+std::string UnescapeYamlString(std::string_view raw) {
+    raw = Trim(raw);
+    if (raw.size() >= 2 && raw.front() == '"' && raw.back() == '"') {
+        raw.remove_prefix(1);
+        raw.remove_suffix(1);
+        std::string out;
+        out.reserve(raw.size());
+        for (size_t i = 0; i < raw.size(); ++i) {
+            if (raw[i] == '\\' && i + 1 < raw.size()) {
+                ++i;
+                out.push_back(raw[i]);
+            } else {
+                out.push_back(raw[i]);
+            }
+        }
+        return out;
+    }
+    if (raw.size() >= 2 && raw.front() == '\'' && raw.back() == '\'') {
+        raw.remove_prefix(1);
+        raw.remove_suffix(1);
+        return std::string(raw);
+    }
+    return std::string(raw);
+}
+
+std::string FormatHexRgb(uint32_t rgb) {
+    static constexpr char kHex[] = "0123456789ABCDEF";
+    const uint32_t v = rgb & 0xFFFFFFu;
+    std::string out = "\"#000000\"";
+    out[2] = kHex[(v >> 20) & 0xFu];
+    out[3] = kHex[(v >> 16) & 0xFu];
+    out[4] = kHex[(v >> 12) & 0xFu];
+    out[5] = kHex[(v >> 8) & 0xFu];
+    out[6] = kHex[(v >> 4) & 0xFu];
+    out[7] = kHex[v & 0xFu];
+    return out;
+}
+
+bool ParseHexRgb(std::string_view raw, uint32_t& out_rgb) {
+    std::string_view s = StripQuotes(raw);
+    if (!s.empty() && s.front() == '#') {
+        s.remove_prefix(1);
+    } else if (s.size() >= 2 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) {
+        s.remove_prefix(2);
+    }
+    if (s.size() != 6) {
+        return false;
+    }
+    uint32_t val = 0;
+    for (char ch : s) {
+        val <<= 4;
+        if (ch >= '0' && ch <= '9') val |= static_cast<uint32_t>(ch - '0');
+        else if (ch >= 'a' && ch <= 'f') val |= static_cast<uint32_t>(ch - 'a' + 10);
+        else if (ch >= 'A' && ch <= 'F') val |= static_cast<uint32_t>(ch - 'A' + 10);
+        else return false;
+    }
+    out_rgb = val & 0xFFFFFFu;
+    return true;
 }
 
 } // namespace zzhuyin
