@@ -53,26 +53,20 @@ NSImage* RenderModeIcon(bool is_native, bool is_full_shape, bool is_simplified) 
                                   flipped:YES
                            drawingHandler:^BOOL(NSRect dstRect) {
         (void)dstRect;
-        NSBezierPath* outer = [NSBezierPath bezierPathWithRoundedRect:NSMakeRect(0.25, 0.25, kPtSize - 0.5, kPtSize - 0.5)
-                                                              xRadius:3.0
-                                                              yRadius:3.0];
+        NSBezierPath* outer = [NSBezierPath bezierPathWithRect:NSMakeRect(0.0, 0.0, kPtSize, kPtSize)];
         [outerBorder setFill];
         [outer fill];
 
-        NSBezierPath* rim = [NSBezierPath bezierPathWithRoundedRect:NSMakeRect(1.0, 1.0, kPtSize - 2.0, kPtSize - 2.0)
-                                                            xRadius:2.4
-                                                            yRadius:2.4];
+        NSBezierPath* rim = [NSBezierPath bezierPathWithRect:NSMakeRect(0.5, 0.5, kPtSize - 1.0, kPtSize - 1.0)];
         [innerRim setFill];
         [rim fill];
 
-        const CGFloat faceInset = english_full_shape ? 1.85 : 1.65;
-        NSBezierPath* inner = [NSBezierPath bezierPathWithRoundedRect:NSMakeRect(faceInset, faceInset, kPtSize - faceInset * 2.0, kPtSize - faceInset * 2.0)
-                                                              xRadius:1.8
-                                                              yRadius:1.8];
+        const CGFloat faceInset = english_full_shape ? 1.0 : 0.9;
+        NSBezierPath* inner = [NSBezierPath bezierPathWithRect:NSMakeRect(faceInset, faceInset, kPtSize - faceInset * 2.0, kPtSize - faceInset * 2.0)];
         NSGradient* grad = [[NSGradient alloc] initWithStartingColor:faceTop endingColor:faceBottom];
         [grad drawInBezierPath:inner angle:90.0];
 
-        NSFont* font = [NSFont systemFontOfSize:10.5 weight:NSFontWeightHeavy];
+        NSFont* font = [NSFont systemFontOfSize:13.0 weight:NSFontWeightHeavy];
         NSDictionary* attrs = @{
             NSFontAttributeName: font,
             NSForegroundColorAttributeName: glyphColor,
@@ -83,10 +77,10 @@ NSImage* RenderModeIcon(bool is_native, bool is_full_shape, bool is_simplified) 
         [glyph drawAtPoint:NSMakePoint(gx, gy) withAttributes:attrs];
 
         if (is_full_shape) {
-            NSBezierPath* ring = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(kPtSize - 5.4, kPtSize - 5.4, 3.8, 3.8)];
+            NSBezierPath* ring = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(1.6, kPtSize - 5.4, 3.8, 3.8)];
             [dotRing setFill];
             [ring fill];
-            NSBezierPath* dot = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(kPtSize - 5.0, kPtSize - 5.0, 3.0, 3.0)];
+            NSBezierPath* dot = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(2.0, kPtSize - 5.0, 3.0, 3.0)];
             [dotColor setFill];
             [dot fill];
         }

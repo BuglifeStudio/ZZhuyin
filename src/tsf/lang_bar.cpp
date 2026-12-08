@@ -1,16 +1,15 @@
 #include "tsf/lang_bar.h"
 
 #include "tsf/guids.h"
+#include "tsf/resource.h"
 
 #include <oleauto.h>
 #include <olectl.h>
-#include <algorithm>
-#include <cmath>
 #include <cstring>
-#include <vector>
 
 namespace zzhuyin::tsf {
 
+extern HINSTANCE g_hInst;
 extern void DllAddRef();
 extern void DllRelease();
 
@@ -23,135 +22,14 @@ constexpr UINT  kMenuOutputTrad       = 503;
 constexpr UINT  kMenuOutputSimplified = 504;
 constexpr UINT  kMenuToggleFullShape  = 505;
 
-float SdfRoundedRect(float px, float py, float cx, float cy, float half_w, float half_h, float r) {
-    const float qx = std::fabs(px - cx) - (half_w - r);
-    const float qy = std::fabs(py - cy) - (half_h - r);
-    const float ox = std::max(qx, 0.0f);
-    const float oy = std::max(qy, 0.0f);
-    return std::sqrt(ox * ox + oy * oy) + std::min(std::max(qx, qy), 0.0f) - r;
-}
-
-float SdfCircle(float px, float py, float cx, float cy, float r) {
-    const float dx = px - cx;
-    const float dy = py - cy;
-    return std::sqrt(dx * dx + dy * dy) - r;
-}
-
-struct RgbaF {
-    float r = 0.0f;
-    float g = 0.0f;
-    float b = 0.0f;
-    float a = 0.0f;
-};
-
-RgbaF UnpackRgb(uint32_t rgb, float alpha = 1.0f) {
-    return RgbaF{
-        static_cast<float>((rgb >> 16) & 0xFFu) / 255.0f,
-        static_cast<float>((rgb >> 8) & 0xFFu) / 255.0f,
-        static_cast<float>(rgb & 0xFFu) / 255.0f,
-        alpha,
-    };
-}
-
-RgbaF LerpRgb(const RgbaF& a, const RgbaF& b, float t) {
-    const float ct = std::clamp(t, 0.0f, 1.0f);
-    return RgbaF{
-        a.r + (b.r - a.r) * ct,
-        a.g + (b.g - a.g) * ct,
-        a.b + (b.b - a.b) * ct,
-        a.a + (b.a - a.a) * ct,
-    };
-}
-
-// Porter-Duff Source-Over in straight-alpha float space
-void BlendOver(RgbaF& dst, const RgbaF& src, float coverage) {
-    const float sa = std::clamp(src.a * coverage, 0.0f, 1.0f);
-    if (sa <= 0.0f) return;
-    const float out_a = sa + dst.a * (1.0f - sa);
-    if (out_a <= 0.0f) {
-        dst = RgbaF{};
-        return;
+UINT ModeIconResourceId(bool is_native, bool is_full_shape, bool is_simplified) {
+    if (!is_native) {
+        return is_full_shape ? IDI_MODE_EN_FULL : IDI_MODE_EN_HALF;
     }
-    dst.r = (src.r * sa + dst.r * dst.a * (1.0f - sa)) / out_a;
-    dst.g = (src.g * sa + dst.g * dst.a * (1.0f - sa)) / out_a;
-    dst.b = (src.b * sa + dst.b * dst.a * (1.0f - sa)) / out_a;
-    dst.a = out_a;
-}
-
-uint32_t PackPremulBgra(const RgbaF& c) {
-    const float a = std::clamp(c.a, 0.0f, 1.0f);
-    const uint32_t ua = static_cast<uint32_t>(std::lround(a * 255.0f));
-    const uint32_t ur = static_cast<uint32_t>(std::lround(std::clamp(c.r * a, 0.0f, 1.0f) * 255.0f));
-    const uint32_t ug = static_cast<uint32_t>(std::lround(std::clamp(c.g * a, 0.0f, 1.0f) * 255.0f));
-    const uint32_t ub = static_cast<uint32_t>(std::lround(std::clamp(c.b * a, 0.0f, 1.0f) * 255.0f));
-    return (ua << 24) | (ur << 16) | (ug << 8) | ub;
-}
-
-std::vector<float> RenderSupersampledGlyphMask(HDC screen_dc, const wchar_t* glyph, int out_size) {
-    constexpr int kSupersample = 2;
-    const int hi_size = out_size * kSupersample;
-
-    BITMAPV5HEADER bi{};
-    bi.bV5Size        = sizeof(bi);
-    bi.bV5Width       = hi_size;
-    bi.bV5Height      = -hi_size;
-    bi.bV5Planes      = 1;
-    bi.bV5BitCount    = 32;
-    bi.bV5Compression = BI_RGB;
-
-    void* hi_bits = nullptr;
-    HDC mem_dc = CreateCompatibleDC(screen_dc);
-    HBITMAP bmp = CreateDIBSection(
-        screen_dc, reinterpret_cast<BITMAPINFO*>(&bi), DIB_RGB_COLORS, &hi_bits, nullptr, 0);
-
-    std::vector<float> mask(static_cast<size_t>(out_size * out_size), 0.0f);
-    if (!bmp || !hi_bits || !mem_dc) {
-        if (bmp) DeleteObject(bmp);
-        if (mem_dc) DeleteDC(mem_dc);
-        return mask;
+    if (is_simplified) {
+        return is_full_shape ? IDI_MODE_SIMP_FULL : IDI_MODE_SIMP_HALF;
     }
-
-    std::memset(hi_bits, 0, static_cast<size_t>(hi_size * hi_size) * sizeof(uint32_t));
-    HGDIOBJ old_bmp = SelectObject(mem_dc, bmp);
-
-    LOGFONTW lf{};
-    lf.lfHeight = -static_cast<LONG>(std::lround(hi_size * 0.72));
-    lf.lfWeight = FW_BOLD;
-    lf.lfCharSet = DEFAULT_CHARSET;
-    lf.lfQuality = ANTIALIASED_QUALITY;
-    wcsncpy_s(lf.lfFaceName, L"Microsoft JhengHei UI", _TRUNCATE);
-    HFONT font = CreateFontIndirectW(&lf);
-    HGDIOBJ old_font = SelectObject(mem_dc, font);
-
-    SetBkMode(mem_dc, TRANSPARENT);
-    SetTextColor(mem_dc, RGB(255, 255, 255));
-    const int y_nudge = -static_cast<int>(std::lround(hi_size * 0.025));
-    RECT rc{0, y_nudge, hi_size, hi_size + y_nudge};
-    DrawTextW(mem_dc, glyph, 1, &rc, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
-    GdiFlush();
-
-    const auto* src = static_cast<const uint32_t*>(hi_bits);
-    for (int y = 0; y < out_size; ++y) {
-        for (int x = 0; x < out_size; ++x) {
-            uint32_t sum = 0;
-            for (int sy = 0; sy < kSupersample; ++sy) {
-                const int row = (y * kSupersample + sy) * hi_size;
-                for (int sx = 0; sx < kSupersample; ++sx) {
-                    const uint32_t px = src[row + x * kSupersample + sx];
-                    sum += (px >> 8) & 0xFFu;
-                }
-            }
-            mask[static_cast<size_t>(y * out_size + x)] =
-                static_cast<float>(sum) / (255.0f * static_cast<float>(kSupersample * kSupersample));
-        }
-    }
-
-    SelectObject(mem_dc, old_font);
-    DeleteObject(font);
-    SelectObject(mem_dc, old_bmp);
-    DeleteObject(bmp);
-    DeleteDC(mem_dc);
-    return mask;
+    return is_full_shape ? IDI_MODE_TRAD_FULL : IDI_MODE_TRAD_HALF;
 }
 
 bool IsSimplified(const LangBarCallbacks& cb) {
@@ -413,169 +291,16 @@ STDMETHODIMP LangBarButton::OnMenuSelect(UINT wID) {
 }
 
 HICON LangBarButton::RenderModeIcon(bool is_native, bool is_full_shape, bool is_simplified) {
-    constexpr int kSize = 128;
-
-    BITMAPV5HEADER bi{};
-    bi.bV5Size        = sizeof(bi);
-    bi.bV5Width       = kSize;
-    bi.bV5Height      = -kSize; // top-down
-    bi.bV5Planes      = 1;
-    bi.bV5BitCount    = 32;
-    bi.bV5Compression = BI_BITFIELDS;
-    bi.bV5RedMask     = 0x00FF0000;
-    bi.bV5GreenMask   = 0x0000FF00;
-    bi.bV5BlueMask    = 0x000000FF;
-    bi.bV5AlphaMask   = 0xFF000000;
-
-    void* bits = nullptr;
-    HDC screen_dc = GetDC(nullptr);
-    HBITMAP color_bmp = CreateDIBSection(
-        screen_dc, reinterpret_cast<BITMAPINFO*>(&bi), DIB_RGB_COLORS, &bits, nullptr, 0);
-
-    if (!color_bmp || !bits) {
-        if (color_bmp) DeleteObject(color_bmp);
-        ReleaseDC(nullptr, screen_dc);
-        return nullptr;
-    }
-
-    // HD 128x128 anti-aliased rounded-keycap mode tiles:
-    // - Traditional Chinese: Deep Teal / Soft Mint / Ice-Ivory with "ㄅ"
-    // - Simplified Chinese:  Deep Terracotta / Apricot / Warm Cream with "簡"
-    // - English (Half-shape): Slate / Cool Silver / Light Slate with "英"
-    // - English (Full-shape): Deep Amber / Gold Rim / Deep Slate with Cream "英" + circular badge
-    const bool simplified_native = is_native && is_simplified;
-    const bool english_full_shape = !is_native && is_full_shape;
-
-    RgbaF outer_border{};
-    RgbaF inner_rim{};
-    RgbaF face_top{};
-    RgbaF face_bottom{};
-    RgbaF glyph_color{};
-    RgbaF shadow_color{};
-    if (english_full_shape) {
-        outer_border = UnpackRgb(0x92400Eu);
-        inner_rim    = UnpackRgb(0xF59E0Bu);
-        face_top     = UnpackRgb(0x334155u);
-        face_bottom  = UnpackRgb(0x0F172Au);
-        glyph_color  = UnpackRgb(0xFEF3C7u);
-        shadow_color = UnpackRgb(0x020617u, 0.35f);
-    } else if (!is_native) {
-        outer_border = UnpackRgb(0x334155u);
-        inner_rim    = UnpackRgb(0xCBD5E1u);
-        face_top     = UnpackRgb(0xF8FAFCu);
-        face_bottom  = UnpackRgb(0xE2E8F0u);
-        glyph_color  = UnpackRgb(0x1E293Bu);
-        shadow_color = UnpackRgb(0x0F172Au, 0.14f);
-    } else if (simplified_native) {
-        outer_border = UnpackRgb(0x7C2D12u);
-        inner_rim    = UnpackRgb(0xFED7AAu);
-        face_top     = UnpackRgb(0xFFFBF5u);
-        face_bottom  = UnpackRgb(0xFFEDD5u);
-        glyph_color  = UnpackRgb(0x9A3412u);
-        shadow_color = UnpackRgb(0x7C2D12u, 0.16f);
-    } else {
-        outer_border = UnpackRgb(0x134E4Au);
-        inner_rim    = UnpackRgb(0x99F6E4u);
-        face_top     = UnpackRgb(0xF7FFFDu);
-        face_bottom  = UnpackRgb(0xCCFBF1u);
-        glyph_color  = UnpackRgb(0x0D5E58u);
-        shadow_color = UnpackRgb(0x134E4Au, 0.16f);
-    }
-
-    const wchar_t* glyph = !is_native ? L"英" : (simplified_native ? L"簡" : L"ㄅ");
-    const std::vector<float> glyph_mask = RenderSupersampledGlyphMask(screen_dc, glyph, kSize);
-    ReleaseDC(nullptr, screen_dc);
-
-    auto* pixels = static_cast<uint32_t*>(bits);
-    constexpr float kCenter = kSize * 0.5f;
-    constexpr float kOuterHalf = 62.0f;
-    constexpr float kOuterRad  = 24.0f;
-    constexpr float kRimHalf   = 56.0f;
-    constexpr float kRimRad    = 19.0f;
-    const float face_half      = english_full_shape ? 49.0f : 51.0f;
-    const float face_rad       = english_full_shape ? 14.0f : 15.0f;
-
-    const RgbaF dot_color = UnpackRgb(simplified_native ? 0x0D9488u : 0xF59E0Bu);
-    const RgbaF dot_ring  = english_full_shape ? UnpackRgb(0x0F172Au) : face_top;
-    constexpr float kDotCx = 99.5f;
-    constexpr float kDotCy = 99.5f;
-    constexpr float kDotRadius = 12.5f;
-    constexpr float kDotRingRadius = 15.8f;
-
-    for (int y = 0; y < kSize; ++y) {
-        const float py = static_cast<float>(y) + 0.5f;
-        const float grad_t = std::clamp((py - 12.0f) / (static_cast<float>(kSize) - 24.0f), 0.0f, 1.0f);
-        const RgbaF face_col = LerpRgb(face_top, face_bottom, grad_t);
-
-        for (int x = 0; x < kSize; ++x) {
-            const float px = static_cast<float>(x) + 0.5f;
-            RgbaF dst{};
-
-            // 1. Outer rounded keycap border (smooth anti-aliased silhouette)
-            const float d_outer = SdfRoundedRect(px, py, kCenter, kCenter, kOuterHalf, kOuterHalf, kOuterRad);
-            const float cov_outer = std::clamp(0.5f - d_outer, 0.0f, 1.0f);
-            if (cov_outer <= 0.0f) {
-                pixels[y * kSize + x] = 0;
-                continue;
-            }
-            BlendOver(dst, outer_border, cov_outer);
-
-            // 2. Inner highlight rim
-            const float d_rim = SdfRoundedRect(px, py, kCenter, kCenter, kRimHalf, kRimHalf, kRimRad);
-            const float cov_rim = std::clamp(0.5f - d_rim, 0.0f, 1.0f);
-            if (cov_rim > 0.0f) {
-                BlendOver(dst, inner_rim, cov_rim);
-            }
-
-            // 3. Inner keycap face with subtle top-to-bottom depth gradient
-            const float d_face = SdfRoundedRect(px, py, kCenter, kCenter, face_half, face_half, face_rad);
-            const float cov_face = std::clamp(0.5f - d_face, 0.0f, 1.0f);
-            if (cov_face > 0.0f) {
-                BlendOver(dst, face_col, cov_face);
-            }
-
-            // 4. Subtle glyph drop shadow + 2x supersampled glyph
-            if (y >= 2) {
-                const float cov_sh = glyph_mask[static_cast<size_t>((y - 2) * kSize + x)];
-                if (cov_sh > 0.0f) {
-                    BlendOver(dst, shadow_color, cov_sh);
-                }
-            }
-            const float cov_glyph = glyph_mask[static_cast<size_t>(y * kSize + x)];
-            if (cov_glyph > 0.0f) {
-                BlendOver(dst, glyph_color, cov_glyph);
-            }
-
-            // 5. Crisp anti-aliased circular Full-Shape badge with contrasting halo ring
-            if (is_full_shape) {
-                const float d_ring = SdfCircle(px, py, kDotCx, kDotCy, kDotRingRadius);
-                const float cov_ring = std::clamp(0.5f - d_ring, 0.0f, 1.0f);
-                if (cov_ring > 0.0f) {
-                    BlendOver(dst, dot_ring, cov_ring);
-                }
-                const float d_dot = SdfCircle(px, py, kDotCx, kDotCy, kDotRadius);
-                const float cov_dot = std::clamp(0.5f - d_dot, 0.0f, 1.0f);
-                if (cov_dot > 0.0f) {
-                    BlendOver(dst, dot_color, cov_dot);
-                }
-            }
-
-            pixels[y * kSize + x] = PackPremulBgra(dst);
-        }
-    }
-
-    // All-zero monochrome mask so Windows uses the 32-bit DIB's alpha channel exclusively
-    std::vector<uint8_t> mask_bits(static_cast<size_t>((kSize / 8) * kSize), 0);
-    HBITMAP mask_bmp = CreateBitmap(kSize, kSize, 1, 1, mask_bits.data());
-    ICONINFO ii{};
-    ii.fIcon = TRUE;
-    ii.hbmMask = mask_bmp;
-    ii.hbmColor = color_bmp;
-    HICON icon = CreateIconIndirect(&ii);
-
-    DeleteObject(mask_bmp);
-    DeleteObject(color_bmp);
-    return icon;
+    const UINT res_id = ModeIconResourceId(is_native, is_full_shape, is_simplified);
+    HINSTANCE hinst = g_hInst ? g_hInst : GetModuleHandleW(nullptr);
+    // Do NOT pass LR_SHARED: ITfLangBarItemButton::GetIcon transfers ownership to TSF (DestroyIcon).
+    return static_cast<HICON>(LoadImageW(
+        hinst,
+        MAKEINTRESOURCEW(res_id),
+        IMAGE_ICON,
+        0,
+        0,
+        LR_DEFAULTSIZE));
 }
 
 STDMETHODIMP LangBarButton::GetIcon(HICON* phIcon) {

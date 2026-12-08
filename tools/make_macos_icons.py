@@ -64,28 +64,17 @@ func renderKeycapIcon(
     let faceBottom  = hexColor(bottomHex)
     let glyphColor  = hexColor(glyphHex)
 
-    let outer = NSBezierPath(
-        roundedRect: NSRect(x: 0.25 * s, y: 0.25 * s, width: ptSize - 0.5 * s, height: ptSize - 0.5 * s),
-        xRadius: 3.0 * s,
-        yRadius: 3.0 * s
-    )
+    let outer = NSBezierPath(rect: NSRect(x: 0, y: 0, width: ptSize, height: ptSize))
     outerBorder.setFill()
     outer.fill()
 
-    let rim = NSBezierPath(
-        roundedRect: NSRect(x: 1.0 * s, y: 1.0 * s, width: ptSize - 2.0 * s, height: ptSize - 2.0 * s),
-        xRadius: 2.4 * s,
-        yRadius: 2.4 * s
-    )
+    let rimInset = 0.5 * s
+    let rim = NSBezierPath(rect: NSRect(x: rimInset, y: rimInset, width: ptSize - rimInset * 2.0, height: ptSize - rimInset * 2.0))
     innerRim.setFill()
     rim.fill()
 
-    let faceInset = 1.65 * s
-    let inner = NSBezierPath(
-        roundedRect: NSRect(x: faceInset, y: faceInset, width: ptSize - faceInset * 2.0, height: ptSize - faceInset * 2.0),
-        xRadius: 1.8 * s,
-        yRadius: 1.8 * s
-    )
+    let faceInset = 0.9 * s
+    let inner = NSBezierPath(rect: NSRect(x: faceInset, y: faceInset, width: ptSize - faceInset * 2.0, height: ptSize - faceInset * 2.0))
     if let grad = NSGradient(starting: faceTop, ending: faceBottom) {
         grad.draw(in: inner, angle: -90.0)
     } else {
@@ -94,7 +83,7 @@ func renderKeycapIcon(
     }
 
     let glyph = glyphText as NSString
-    let fontSize = 10.5 * s
+    let fontSize = 13.0 * s
     let font = NSFont(name: "PingFangTC-Semibold", size: fontSize)
         ?? NSFont.systemFont(ofSize: fontSize, weight: .heavy)
     let attrs: [NSAttributedString.Key: Any] = [
