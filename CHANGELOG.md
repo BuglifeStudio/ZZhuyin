@@ -19,7 +19,6 @@
 - **強化 Windows (TSF) 遠端桌面（RDP）與鎖定解鎖後狀態回復與診斷（Issue #2）**：
   - 於 [src/tsf/text_service.cpp](src/tsf/text_service.cpp) 的 `OnSetFocus` 主動重同步 `GUID_COMPARTMENT_KEYBOARD_OPENCLOSE` 與焦點 `ITfContext`，並監聽 `WM_WTSSESSION_CHANGE`（透過動態載入 `wtsapi32.dll` 註冊 `WTS_REMOTE_CONNECT`／`WTS_SESSION_UNLOCK` 等事件）於工作階段重連或解鎖時自動清理殘留組字並重建狀態。
   - 於 `ApplyOutput` 檢查 `RequestEditSession` 回傳結果，失敗時自動重置組字狀態並回傳未吃鍵（`*pfEaten = FALSE`），避免異常時吞鍵導致無法輸入。
-  - 新增可選診斷紀錄模組 [src/tsf/tsf_debug_log.h](src/tsf/tsf_debug_log.h) / [src/tsf/tsf_debug_log.cpp](src/tsf/tsf_debug_log.cpp)（預設關閉、零 I/O 開銷；建立 `%LOCALAPPDATA%\ZZhuyin\debug_tsf.flag` 或設定 `ZZHUYIN_TSF_LOG=1` 即輸出 TSF 事件與按鍵狀態至 `%LOCALAPPDATA%\ZZhuyin\tsf_debug.log`，不記錄輸入文字內容）。
 
 ---
 
