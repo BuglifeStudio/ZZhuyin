@@ -71,3 +71,28 @@ TEST(T5_5_UpDownWrap) {
     cm.MoveDown();
     EXPECT_EQ(cm.SelectedIndex(), 0u);
 }
+
+TEST(T5_6_PaginationWrapExactMultipleOfPageSize) {
+    // 36 items = 4 full pages (e.g., max_assoc_per_lead=36 from libchewing-data)
+    zzhuyin::CandidateManager cm;
+    cm.OpenAssociate(MakeItems(36));
+    EXPECT_EQ(cm.SelectedIndex(), 0u);
+    cm.PageDown();
+    EXPECT_EQ(cm.SelectedIndex(), 9u);
+    cm.PageDown();
+    EXPECT_EQ(cm.SelectedIndex(), 18u);
+    cm.PageDown();
+    EXPECT_EQ(cm.SelectedIndex(), 27u);
+    cm.PageDown();
+    EXPECT_EQ(cm.SelectedIndex(), 0u); // Wraps back to page 1 instead of sticking at 35
+
+    // Also verify non-zero column wrap on 18 items (2 full pages)
+    cm.OpenHomophone(MakeItems(18));
+    cm.MoveDown();
+    cm.MoveDown(); // index 2 (col 2 on page 1)
+    EXPECT_EQ(cm.SelectedIndex(), 2u);
+    cm.PageDown();
+    EXPECT_EQ(cm.SelectedIndex(), 11u); // col 2 on page 2
+    cm.PageDown();
+    EXPECT_EQ(cm.SelectedIndex(), 2u);  // wraps back to col 2 on page 1
+}
