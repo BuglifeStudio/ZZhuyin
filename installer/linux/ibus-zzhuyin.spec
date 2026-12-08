@@ -76,6 +76,7 @@ fi
 
 %changelog
 * Tue Dec 08 2026 ZZhuyin Contributors <https://github.com/zack709/ZZhuyin> - 0.3.8-1
+- Upgrade taskbar/status icons to 128x128 anti-aliased rounded keycap style
 - Fix PageDown wrap-around when candidate count is an exact multiple of 9 (e.g. 36 associate phrases)
 - Replace macOS Z menu bar/app icon with Traditional ㄅ and Simplified 簡 keycap icons
 

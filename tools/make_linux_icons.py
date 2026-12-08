@@ -9,29 +9,33 @@ PALETTES = {
     "zzhuyin": {
         "outer": "#134E4A",
         "rim": "#99F6E4",
-        "bg": "#F0FDFA",
-        "fg": "#0F766E",
+        "bg_top": "#F7FFFD",
+        "bg_bottom": "#CCFBF1",
+        "fg": "#0D5E58",
         "glyph": "ㄅ",
     },
     "zzhuyin-trad": {
         "outer": "#134E4A",
         "rim": "#99F6E4",
-        "bg": "#F0FDFA",
-        "fg": "#0F766E",
+        "bg_top": "#F7FFFD",
+        "bg_bottom": "#CCFBF1",
+        "fg": "#0D5E58",
         "glyph": "ㄅ",
     },
     "zzhuyin-simp": {
         "outer": "#7C2D12",
         "rim": "#FED7AA",
-        "bg": "#FFF7ED",
-        "fg": "#C2410C",
-        "glyph": "简",
+        "bg_top": "#FFFBF5",
+        "bg_bottom": "#FFEDD5",
+        "fg": "#9A3412",
+        "glyph": "簡",
     },
     "zzhuyin-en": {
         "outer": "#334155",
         "rim": "#CBD5E1",
-        "bg": "#F1F5F9",
-        "fg": "#334155",
+        "bg_top": "#F8FAFC",
+        "bg_bottom": "#E2E8F0",
+        "fg": "#1E293B",
         "glyph": "英",
     },
 }
@@ -40,15 +44,21 @@ PALETTES = {
 def render_keycap_svg(palette: dict) -> str:
     glyph = escape(palette["glyph"])
     return f"""<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect x="2" y="2" width="60" height="60" rx="10" ry="10" fill="{palette['outer']}"/>
-  <rect x="6" y="6" width="52" height="52" rx="7" ry="7" fill="{palette['rim']}"/>
-  <rect x="9" y="9" width="46" height="46" rx="5" ry="5" fill="{palette['bg']}"/>
-  <text x="32" y="34"
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="faceGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="{palette['bg_top']}"/>
+      <stop offset="100%" stop-color="{palette['bg_bottom']}"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="124" height="124" rx="24" ry="24" fill="{palette['outer']}"/>
+  <rect x="8" y="8" width="112" height="112" rx="19" ry="19" fill="{palette['rim']}"/>
+  <rect x="13" y="13" width="102" height="102" rx="15" ry="15" fill="url(#faceGrad)"/>
+  <text x="64" y="68"
         text-anchor="middle"
         dominant-baseline="central"
         font-family="Noto Sans CJK TC, Noto Sans CJK SC, WenQuanYi Micro Hei, sans-serif"
-        font-size="34"
+        font-size="70"
         font-weight="700"
         fill="{palette['fg']}">{glyph}</text>
 </svg>
