@@ -4,6 +4,20 @@
 
 ---
 
+## [0.3.8] - 2026-12-08
+
+### 新增與改進
+- **macOS 選單列與應用程式圖示改為「`ㄅ`」與「`簡`」（移除 `Z` 圖示）**：
+  - 重寫 [tools/make_macos_icons.py](tools/make_macos_icons.py)，改以原生 AppKit 繪製繁體中文 **`ㄅ`**（青色鍵帽）與簡體中文 **`簡`**（赤陶色鍵帽）HiDPI 選單列圖示（`zzhuyin_menu.tiff` / `zzhuyin_menu_simp.tiff`）及應用程式圖示（`zzhuyin.icns`），不再從 Windows 品牌 `Z` 圖示（`zzhuyin.ico`）轉換，切換繁／簡體輸出時正確顯示 `ㄅ` 與 `簡`。
+  - 同步更新 [src/macos/MacModeIcon.mm](src/macos/MacModeIcon.mm) 選單內模式圖示字元為 **`ㄅ`／`簡`**。
+
+### 問題修正
+- **修正候選字與相關字詞總筆數為 9 的倍數時無法循環翻頁的問題（Windows / macOS / Linux 三平台）**：
+  - 修正 [src/core/candidate.cpp](src/core/candidate.cpp) `CandidateManager::PageDown()` 邊界條件，改以 `last_page_start = ((n - 1) / kPageSize) * kPageSize` 判斷是否已在最後一頁，解決 `libchewing-data` 詞庫上限 36 筆（4 頁）等滿頁情境下卡在最後一頁無法循環翻回第 1 頁的問題。
+  - 於 [tests/test_candidate.cpp](tests/test_candidate.cpp) 新增 `T5_6_PaginationWrapExactMultipleOfPageSize` 單元測試驗證 36 筆與 18 筆滿頁循環翻頁。
+
+---
+
 ## [0.3.7] - 2026-12-08
 
 ### 新增與改進
