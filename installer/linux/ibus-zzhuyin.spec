@@ -1,5 +1,5 @@
 Name:           ibus-zzhuyin
-Version:        0.3.7
+Version:        0.3.8
 Release:        1%{?dist}
 Summary:        Traditional Windows 7 style Zhuyin (Bopomofo) input method for IBus
 
@@ -75,6 +75,10 @@ fi
 %{_datadir}/icons/hicolor/scalable/status/zzhuyin-en.svg
 
 %changelog
+* Tue Dec 08 2026 ZZhuyin Contributors <https://github.com/zack709/ZZhuyin> - 0.3.8-1
+- Fix PageDown wrap-around when candidate count is an exact multiple of 9 (e.g. 36 associate phrases)
+- Replace macOS Z menu bar/app icon with Traditional ㄅ and Simplified 簡 keycap icons
+
 * Tue Dec 08 2026 ZZhuyin Contributors <https://github.com/zack709/ZZhuyin> - 0.3.7-1
 - Add Candidate appearance settings tab (font family, light/dark text & background colors, live preview, reset defaults) across Windows, macOS, and Linux
 
