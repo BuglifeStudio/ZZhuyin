@@ -33,9 +33,10 @@ void CandidateManager::PageDown() {
     if (!active_ || n <= kPageSize) {
         return;
     }
+    const size_t last_page_start = ((n - 1) / kPageSize) * kPageSize;
     if (selected_index_ + kPageSize < n) {
         selected_index_ += kPageSize;
-    } else if (selected_index_ < n - (n % kPageSize)) {
+    } else if (selected_index_ < last_page_start) {
         // On second-to-last page, but same column does not exist on last page -> jump to last item
         selected_index_ = n - 1;
     } else {
