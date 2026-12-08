@@ -1,3 +1,9 @@
 #include "resource.h"
 
-IDI_ZZHUYIN_ICON ICON "zzhuyin.ico"
+IDI_ZZHUYIN_ICON    ICON "zzhuyin.ico"
+IDI_MODE_TRAD_HALF  ICON "icons/mode_trad_half.ico"
+IDI_MODE_TRAD_FULL  ICON "icons/mode_trad_full.ico"
+IDI_MODE_SIMP_HALF  ICON "icons/mode_simp_half.ico"
+IDI_MODE_SIMP_FULL  ICON "icons/mode_simp_full.ico"
+IDI_MODE_EN_HALF    ICON "icons/mode_en_half.ico"
+IDI_MODE_EN_FULL    ICON "icons/mode_en_full.ico"

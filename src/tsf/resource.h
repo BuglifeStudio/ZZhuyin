@@ -1,3 +1,9 @@
 #pragma once
 
-#define IDI_ZZHUYIN_ICON 101
+#define IDI_ZZHUYIN_ICON    101
+#define IDI_MODE_TRAD_HALF  102
+#define IDI_MODE_TRAD_FULL  103
+#define IDI_MODE_SIMP_HALF  104
+#define IDI_MODE_SIMP_FULL  105
+#define IDI_MODE_EN_HALF    106
+#define IDI_MODE_EN_FULL    107

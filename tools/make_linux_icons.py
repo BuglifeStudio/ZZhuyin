@@ -51,14 +51,14 @@ def render_keycap_svg(palette: dict) -> str:
       <stop offset="100%" stop-color="{palette['bg_bottom']}"/>
     </linearGradient>
   </defs>
-  <rect x="2" y="2" width="124" height="124" rx="24" ry="24" fill="{palette['outer']}"/>
-  <rect x="8" y="8" width="112" height="112" rx="19" ry="19" fill="{palette['rim']}"/>
-  <rect x="13" y="13" width="102" height="102" rx="15" ry="15" fill="url(#faceGrad)"/>
-  <text x="64" y="68"
+  <rect x="0" y="0" width="128" height="128" fill="{palette['outer']}"/>
+  <rect x="4" y="4" width="120" height="120" fill="{palette['rim']}"/>
+  <rect x="7" y="7" width="114" height="114" fill="url(#faceGrad)"/>
+  <text x="64" y="66"
         text-anchor="middle"
         dominant-baseline="central"
         font-family="Noto Sans CJK TC, Noto Sans CJK SC, WenQuanYi Micro Hei, sans-serif"
-        font-size="70"
+        font-size="96"
         font-weight="700"
         fill="{palette['fg']}">{glyph}</text>
 </svg>
