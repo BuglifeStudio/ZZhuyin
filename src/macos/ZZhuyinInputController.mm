@@ -5,7 +5,6 @@
 #import "macos/MacCandidatePanel.h"
 #include "macos/MacConfigStore.h"
 #include "macos/MacKeyMap.h"
-#import "macos/MacModeIcon.h"
 #import "macos/MacSettingsWindow.h"
 #import "macos/MacSymbolPanel.h"
 #import "macos/MacUpdateChecker.h"
@@ -63,64 +62,11 @@ bool IsRestrictedToAsciiInputMode(NSString* mode) {
     [self syncPanelsWithConfig:[_engineBridge persistedConfig]];
 }
 
-- (void)syncMenuBarInputModeForClient:(id)client simplified:(BOOL)simplified {
-    NSString* targetSuffix = simplified ? @".Simplified" : @".Zhuyin";
-    NSString* modeKey = simplified
-        ? @"com.buglife.inputmethod.ZZhuyin.Simplified"
-        : @"com.buglife.inputmethod.ZZhuyin.Zhuyin";
-
-    // Avoid redundant switches (prevents activateServer: recursion).
-    TISInputSourceRef current = TISCopyCurrentKeyboardInputSource();
-    if (current) {
-        CFStringRef curIdRef = static_cast<CFStringRef>(
-            TISGetInputSourceProperty(current, kTISPropertyInputSourceID));
-        NSString* curId = curIdRef ? (__bridge NSString*)curIdRef : nil;
-        const BOOL alreadyActive = (curId != nil && [curId hasSuffix:targetSuffix]);
-        const BOOL isZZhuyinActive = (curId != nil && [curId rangeOfString:@"ZZhuyin"].location != NSNotFound);
-        CFRelease(current);
-        if (alreadyActive || !isZZhuyinActive) {
-            return;
-        }
-    }
-
-    // Ensure the target input mode is enabled in TIS and select it so macOS updates the Menu Bar icon.
-    NSString* bundleId = [[NSBundle mainBundle] bundleIdentifier];
-    if (!bundleId) {
-        bundleId = @"com.buglife.inputmethod.ZZhuyin";
-    }
-    NSDictionary* filter = @{ (__bridge NSString*)kTISPropertyBundleID: bundleId };
-    CFArrayRef cfList = TISCreateInputSourceList((__bridge CFDictionaryRef)filter, true);
-    if (cfList) {
-        NSArray* sources = (__bridge_transfer NSArray*)cfList;
-        for (id item in sources) {
-            TISInputSourceRef src = (__bridge TISInputSourceRef)item;
-            CFStringRef idRef = static_cast<CFStringRef>(
-                TISGetInputSourceProperty(src, kTISPropertyInputSourceID));
-            NSString* srcId = idRef ? (__bridge NSString*)idRef : nil;
-            if (srcId && [srcId hasSuffix:targetSuffix]) {
-                CFBooleanRef enabled = static_cast<CFBooleanRef>(
-                    TISGetInputSourceProperty(src, kTISPropertyInputSourceIsEnabled));
-                if (enabled != kCFBooleanTrue) {
-                    TISEnableInputSource(src);
-                }
-                TISSelectInputSource(src);
-                break;
-            }
-        }
-    }
-
-    id targetClient = client ? client : [self client];
-    if ([targetClient respondsToSelector:@selector(selectInputMode:)]) {
-        [targetClient selectInputMode:modeKey];
-    }
-}
-
 - (void)onConfigDidChangeNotification:(NSNotification*)note {
     (void)note;
     const zzhuyin::PersistedConfig cfg = zzhuyin::macos::MacConfigStore::Load();
     [_engineBridge applyPersistedConfig:cfg];
     [self syncPanelsWithConfig:cfg];
-    [self syncMenuBarInputModeForClient:[self client] simplified:(cfg.engine.output_simplified ? YES : NO)];
 }
 
 - (ZZhuyinEngineBridge*)engineBridge {
@@ -202,7 +148,6 @@ bool IsRestrictedToAsciiInputMode(NSString* mode) {
     if ([client respondsToSelector:@selector(overrideKeyboardWithKeyboardNamed:)]) {
         [client overrideKeyboardWithKeyboardNamed:@"com.apple.keylayout.US"];
     }
-    [self syncMenuBarInputModeForClient:client simplified:(cfg.engine.output_simplified ? YES : NO)];
     zzhuyin::macos::MaybeAutoCheckUpdateOnStartup();
 }
 
@@ -415,7 +360,6 @@ bool IsRestrictedToAsciiInputMode(NSString* mode) {
                                                             action:@selector(toggleSimplifiedOutput:)
                                                      keyEquivalent:@""];
     simplifiedItem.state = isSimp ? NSControlStateValueOn : NSControlStateValueOff;
-    simplifiedItem.image = zzhuyin::macos::RenderModeIcon(true, false, isSimp);
     [menu addItem:simplifiedItem];
 
     [menu addItem:[NSMenuItem separatorItem]];
@@ -454,7 +398,6 @@ bool IsRestrictedToAsciiInputMode(NSString* mode) {
     cfg.engine.output_simplified = !cfg.engine.output_simplified;
     [_engineBridge applyPersistedConfig:cfg];
     zzhuyin::macos::MacConfigStore::Save(cfg);
-    [self syncMenuBarInputModeForClient:[self client] simplified:(cfg.engine.output_simplified ? YES : NO)];
     [[NSNotificationCenter defaultCenter] postNotificationName:ZZhuyinConfigDidChangeNotification
                                                         object:nil];
 }
