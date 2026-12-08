@@ -192,11 +192,24 @@ bool ZhuyinEngine::HandleCandidateKey(const KeyEvent& ev, EngineOutput& out) {
                 out.handled = true;
                 return true;
             }
+            if (candidates_.IsAssociate() &&
+                cfg_.associate_page_key == AssociatePageKey::Enter &&
+                !has_shift) {
+                candidates_.PageDown();
+                out.handled = true;
+                return true;
+            }
             candidates_.Close();
             return false;
         }
 
-        if (ev.vk_code == vk::kSpace || ev.vk_code == vk::kPageDown) {
+        if (ev.vk_code == vk::kPageDown ||
+            (ev.vk_code == vk::kSpace &&
+             (!candidates_.IsAssociate() ||
+              cfg_.associate_page_key == AssociatePageKey::Space)) ||
+            (ev.vk_code == vk::kTab && !has_shift &&
+             candidates_.IsAssociate() &&
+             cfg_.associate_page_key == AssociatePageKey::Tab)) {
             candidates_.PageDown();
             out.handled = true;
             return true;

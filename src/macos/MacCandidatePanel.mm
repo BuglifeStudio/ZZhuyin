@@ -50,6 +50,13 @@ NSColor* RgbaColor(int r, int g, int b, CGFloat a = 1.0) {
     return [NSColor colorWithSRGBRed:r / 255.0 green:g / 255.0 blue:b / 255.0 alpha:a];
 }
 
+NSColor* RgbHexColor(uint32_t rgb) {
+    return RgbaColor(
+        static_cast<int>((rgb >> 16) & 0xFFu),
+        static_cast<int>((rgb >> 8) & 0xFFu),
+        static_cast<int>(rgb & 0xFFu));
+}
+
 NSScreen* ScreenForRect(NSRect rect) {
     NSPoint center = NSMakePoint(NSMidX(rect), NSMidY(rect));
     for (NSScreen* screen in [NSScreen screens]) {
@@ -74,6 +81,11 @@ NSScreen* ScreenForRect(NSRect rect) {
 @property (nonatomic, strong, nullable) ZZhuyinBridgeCandidateView* candidateView;
 @property (nonatomic, assign) zzhuyin::CandidateOrientation orientation;
 @property (nonatomic, assign) NSInteger fontSizePt;
+@property (nonatomic, copy, nullable) NSString* fontFamily;
+@property (nonatomic, assign) uint32_t lightBgRgb;
+@property (nonatomic, assign) uint32_t lightTextRgb;
+@property (nonatomic, assign) uint32_t darkBgRgb;
+@property (nonatomic, assign) uint32_t darkTextRgb;
 @property (nonatomic, assign) BOOL darkTheme;
 @property (nonatomic, copy, nullable) void (^onSelect)(NSUInteger pageOffset);
 
@@ -91,6 +103,10 @@ NSScreen* ScreenForRect(NSRect rect) {
     self = [super initWithFrame:frameRect];
     if (self) {
         _fontSizePt = 12;
+        _lightBgRgb = zzhuyin::UiConfig::kDefaultLightBgRgb;
+        _lightTextRgb = zzhuyin::UiConfig::kDefaultLightTextRgb;
+        _darkBgRgb = zzhuyin::UiConfig::kDefaultDarkBgRgb;
+        _darkTextRgb = zzhuyin::UiConfig::kDefaultDarkTextRgb;
         _orientation = zzhuyin::CandidateOrientation::Vertical;
         _hoverIndex = -1;
     }
@@ -124,13 +140,29 @@ NSScreen* ScreenForRect(NSRect rect) {
     [self addTrackingArea:_trackingArea];
 }
 
+- (NSFont*)resolveFontWithSize:(CGFloat)pt {
+    if (_fontFamily && _fontFamily.length > 0) {
+        NSFont* f = [NSFont fontWithName:_fontFamily size:pt];
+        if (!f) {
+            f = [[NSFontManager sharedFontManager] fontWithFamily:_fontFamily
+                                                           traits:0
+                                                           weight:5
+                                                             size:pt];
+        }
+        if (f) {
+            return f;
+        }
+    }
+    return [NSFont systemFontOfSize:pt weight:NSFontWeightRegular];
+}
+
 - (NSFont*)itemFont {
-    return [NSFont systemFontOfSize:static_cast<CGFloat>(_fontSizePt) weight:NSFontWeightRegular];
+    return [self resolveFontWithSize:static_cast<CGFloat>(_fontSizePt)];
 }
 
 - (NSFont*)footerFont {
     CGFloat pt = std::max(10.0, static_cast<CGFloat>(_fontSizePt) * 0.85);
-    return [NSFont systemFontOfSize:pt weight:NSFontWeightRegular];
+    return [self resolveFontWithSize:pt];
 }
 
 - (NSString*)formatItemAtIndex:(NSUInteger)index {
@@ -222,12 +254,12 @@ NSScreen* ScreenForRect(NSRect rect) {
     }
 
     NSRect bounds = self.bounds;
-    NSColor* bgCol       = _darkTheme ? RgbaColor(32, 32, 32)   : RgbaColor(252, 252, 252);
+    NSColor* bgCol       = RgbHexColor(_darkTheme ? _darkBgRgb : _lightBgRgb);
     NSColor* borderCol   = _darkTheme ? RgbaColor(74, 74, 74)   : RgbaColor(200, 200, 200);
     NSColor* selBgCol    = _darkTheme ? RgbaColor(15, 118, 110) : RgbaColor(0, 120, 215);
     NSColor* hovBgCol    = _darkTheme ? RgbaColor(52, 52, 52)   : RgbaColor(229, 241, 251);
-    NSColor* textCol     = _darkTheme ? RgbaColor(240, 240, 240): RgbaColor(32, 32, 32);
-    NSColor* hovTextCol  = _darkTheme ? RgbaColor(255, 255, 255): RgbaColor(24, 24, 24);
+    NSColor* textCol     = RgbHexColor(_darkTheme ? _darkTextRgb : _lightTextRgb);
+    NSColor* hovTextCol  = textCol;
     NSColor* footerCol   = _darkTheme ? RgbaColor(165, 165, 165): RgbaColor(110, 110, 110);
 
     NSBezierPath* bgPath = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(bounds, 0.5, 0.5)
@@ -328,6 +360,11 @@ NSScreen* ScreenForRect(NSRect rect) {
     ZZhuyinCandidateContentView* _contentView;
     zzhuyin::CandidateOrientation _orientation;
     NSInteger _fontSizePt;
+    NSString* _fontFamily;
+    uint32_t _lightBgRgb;
+    uint32_t _lightTextRgb;
+    uint32_t _darkBgRgb;
+    uint32_t _darkTextRgb;
     BOOL _darkTheme;
 }
 
@@ -345,6 +382,10 @@ NSScreen* ScreenForRect(NSRect rect) {
     if (self) {
         _orientation = zzhuyin::CandidateOrientation::Vertical;
         _fontSizePt = 12;
+        _lightBgRgb = zzhuyin::UiConfig::kDefaultLightBgRgb;
+        _lightTextRgb = zzhuyin::UiConfig::kDefaultLightTextRgb;
+        _darkBgRgb = zzhuyin::UiConfig::kDefaultDarkBgRgb;
+        _darkTextRgb = zzhuyin::UiConfig::kDefaultDarkTextRgb;
         _darkTheme = NO;
     }
     return self;
@@ -373,6 +414,11 @@ NSScreen* ScreenForRect(NSRect rect) {
     _contentView = [[ZZhuyinCandidateContentView alloc] initWithFrame:NSMakeRect(0, 0, 140, 100)];
     _contentView.orientation = _orientation;
     _contentView.fontSizePt = _fontSizePt;
+    _contentView.fontFamily = _fontFamily;
+    _contentView.lightBgRgb = _lightBgRgb;
+    _contentView.lightTextRgb = _lightTextRgb;
+    _contentView.darkBgRgb = _darkBgRgb;
+    _contentView.darkTextRgb = _darkTextRgb;
     _contentView.darkTheme = _darkTheme;
     __weak MacCandidatePanel* weakSelf = self;
     _contentView.onSelect = ^(NSUInteger pageOffset) {
@@ -406,6 +452,52 @@ NSScreen* ScreenForRect(NSRect rect) {
     }
 }
 
+- (NSString*)fontFamily {
+    return _fontFamily;
+}
+
+- (void)setFontFamily:(NSString*)fontFamily {
+    _fontFamily = [fontFamily copy];
+    if (_contentView) {
+        _contentView.fontFamily = _fontFamily;
+        if (_panel.isVisible) {
+            [_contentView setNeedsDisplay:YES];
+        }
+    }
+}
+
+- (void)setLightBgRgb:(uint32_t)lightBgRgb {
+    _lightBgRgb = lightBgRgb & 0xFFFFFFu;
+    if (_contentView) {
+        _contentView.lightBgRgb = _lightBgRgb;
+        if (_panel.isVisible) [_contentView setNeedsDisplay:YES];
+    }
+}
+
+- (void)setLightTextRgb:(uint32_t)lightTextRgb {
+    _lightTextRgb = lightTextRgb & 0xFFFFFFu;
+    if (_contentView) {
+        _contentView.lightTextRgb = _lightTextRgb;
+        if (_panel.isVisible) [_contentView setNeedsDisplay:YES];
+    }
+}
+
+- (void)setDarkBgRgb:(uint32_t)darkBgRgb {
+    _darkBgRgb = darkBgRgb & 0xFFFFFFu;
+    if (_contentView) {
+        _contentView.darkBgRgb = _darkBgRgb;
+        if (_panel.isVisible) [_contentView setNeedsDisplay:YES];
+    }
+}
+
+- (void)setDarkTextRgb:(uint32_t)darkTextRgb {
+    _darkTextRgb = darkTextRgb & 0xFFFFFFu;
+    if (_contentView) {
+        _contentView.darkTextRgb = _darkTextRgb;
+        if (_panel.isVisible) [_contentView setNeedsDisplay:YES];
+    }
+}
+
 - (BOOL)darkTheme {
     return _darkTheme;
 }
@@ -432,6 +524,11 @@ NSScreen* ScreenForRect(NSRect rect) {
     _contentView.candidateView = view;
     _contentView.orientation = _orientation;
     _contentView.fontSizePt = _fontSizePt;
+    _contentView.fontFamily = _fontFamily;
+    _contentView.lightBgRgb = _lightBgRgb;
+    _contentView.lightTextRgb = _lightTextRgb;
+    _contentView.darkBgRgb = _darkBgRgb;
+    _contentView.darkTextRgb = _darkTextRgb;
     _contentView.darkTheme = _darkTheme;
 
     const NSSize panelSize = [_contentView computeLayout];

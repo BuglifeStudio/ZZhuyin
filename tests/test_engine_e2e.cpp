@@ -578,3 +578,91 @@ TEST(ShiftSpaceToggleFullShape) {
     EXPECT_FALSE(o_hw.handled);
     EXPECT_TRUE(o_hw.commit_text.empty());
 }
+
+TEST(AssociatePhrasePageKeyModes) {
+    class MockAssocDict final : public zzhuyin::IDictionary {
+    public:
+        std::vector<std::u16string> LookupReading(
+            uint16_t /*reading_code*/, const zzhuyin::CharsetFilterConfig& /*filter*/) const override {
+            return {u"中"};
+        }
+        std::vector<std::u16string> LookupAssociate(char16_t lead) const override {
+            if (lead != u'中') return {};
+            std::vector<std::u16string> res;
+            for (int i = 0; i < 12; ++i) {
+                res.push_back(std::u16string(1, static_cast<char16_t>(u'甲' + i)));
+            }
+            return res;
+        }
+    };
+    MockAssocDict dict;
+
+    auto open_assoc = [&](zzhuyin::ZhuyinEngine& eng) {
+        eng.ProcessKey(MakeCharKey('5')); // ㄓ
+        eng.ProcessKey(MakeCharKey('j')); // ㄨ
+        eng.ProcessKey(MakeCharKey('/')); // ㄥ
+        auto out = eng.ProcessKey(MakeCharKey(' ', zzhuyin::vk::kSpace));
+        EXPECT_TRUE(out.candidates.active);
+        EXPECT_TRUE(out.candidates.is_associate);
+        EXPECT_EQ(out.candidates.page_start, 0u);
+    };
+
+    // 1. Space (default): Space pages down; Enter closes & passes through
+    {
+        zzhuyin::EngineConfig cfg;
+        cfg.prompt_associate_phrase = true;
+        cfg.associate_page_key = zzhuyin::AssociatePageKey::Space;
+        zzhuyin::ZhuyinEngine eng(dict, cfg);
+        open_assoc(eng);
+
+        auto o_sp = eng.ProcessKey(MakeVkKey(zzhuyin::vk::kSpace));
+        EXPECT_TRUE(o_sp.handled);
+        EXPECT_TRUE(o_sp.candidates.active);
+        EXPECT_EQ(o_sp.candidates.page_start, 9u);
+
+        auto o_ret = eng.ProcessKey(MakeVkKey(zzhuyin::vk::kReturn));
+        EXPECT_FALSE(o_ret.handled);
+        EXPECT_FALSE(o_ret.candidates.active);
+    }
+
+    // 2. Enter: Enter pages down; Space closes & passes through
+    {
+        zzhuyin::EngineConfig cfg;
+        cfg.prompt_associate_phrase = true;
+        cfg.associate_page_key = zzhuyin::AssociatePageKey::Enter;
+        zzhuyin::ZhuyinEngine eng(dict, cfg);
+        open_assoc(eng);
+
+        auto o_ret = eng.ProcessKey(MakeVkKey(zzhuyin::vk::kReturn));
+        EXPECT_TRUE(o_ret.handled);
+        EXPECT_TRUE(o_ret.candidates.active);
+        EXPECT_EQ(o_ret.candidates.page_start, 9u);
+
+        auto o_sp = eng.ProcessKey(MakeVkKey(zzhuyin::vk::kSpace));
+        EXPECT_FALSE(o_sp.handled);
+        EXPECT_FALSE(o_sp.candidates.active);
+    }
+
+    // 3. Tab: pages down when associate window is open; passes through when closed
+    {
+        zzhuyin::EngineConfig cfg;
+        cfg.prompt_associate_phrase = true;
+        cfg.associate_page_key = zzhuyin::AssociatePageKey::Tab;
+        zzhuyin::ZhuyinEngine eng(dict, cfg);
+        open_assoc(eng);
+
+        auto o_tab = eng.ProcessKey(MakeVkKey(zzhuyin::vk::kTab));
+        EXPECT_TRUE(o_tab.handled);
+        EXPECT_TRUE(o_tab.candidates.active);
+        EXPECT_EQ(o_tab.candidates.page_start, 9u);
+
+        // Bare Space closes associate window & passes through
+        auto o_sp = eng.ProcessKey(MakeVkKey(zzhuyin::vk::kSpace));
+        EXPECT_FALSE(o_sp.handled);
+        EXPECT_FALSE(o_sp.candidates.active);
+
+        // Now without associate window, Tab passes through untouched
+        auto o_tab_idle = eng.ProcessKey(MakeVkKey(zzhuyin::vk::kTab));
+        EXPECT_FALSE(o_tab_idle.handled);
+    }
+}

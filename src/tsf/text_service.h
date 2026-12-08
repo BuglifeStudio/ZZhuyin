@@ -80,6 +80,12 @@ private:
     void InitOpenCloseCompartment();
     void UninitOpenCloseCompartment();
     void SyncOpenCloseCompartment();
+    void RefreshOpenCloseCompartment();
+    void RefreshFocusContext();
+    void InitSessionNotification();
+    void UninitSessionNotification();
+    void HandleSessionChange(WPARAM event_type);
+    static LRESULT CALLBACK SessionWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
     void AttachContextDisabledSink(ITfContext* context);
     void DetachContextDisabledSink();
     bool IsPasswordContext(ITfContext* context) const;
@@ -94,7 +100,7 @@ private:
     void ApplyPersistedConfig(const PersistedConfig& cfg);
 
     zzhuyin::KeyEvent TranslateKeyEvent(WPARAM wParam, LPARAM lParam, bool is_key_up) const;
-    void ApplyOutput(ITfContext* context, const zzhuyin::EngineOutput& out);
+    bool ApplyOutput(ITfContext* context, const zzhuyin::EngineOutput& out);
     HRESULT ApplyOutputInEditSession(
         TfEditCookie ec, ITfContext* context, const zzhuyin::EngineOutput& out);
     void SetCompositionDisplayAttribute(TfEditCookie ec, ITfContext* context, ITfRange* range);
@@ -137,6 +143,10 @@ private:
     DWORD ui_element_id_ = TF_INVALID_UIELEMENTID;
     bool uielement_only_ = false;
     bool show_own_candidate_ui_ = true;
+
+    HWND session_hwnd_ = nullptr;
+    HMODULE wtsapi_module_ = nullptr;
+    bool session_notif_registered_ = false;
 };
 
 } // namespace zzhuyin::tsf

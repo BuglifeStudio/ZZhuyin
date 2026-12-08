@@ -1,5 +1,5 @@
 Name:           ibus-zzhuyin
-Version:        0.3.6
+Version:        0.3.7
 Release:        1%{?dist}
 Summary:        Traditional Windows 7 style Zhuyin (Bopomofo) input method for IBus
 
@@ -75,6 +75,9 @@ fi
 %{_datadir}/icons/hicolor/scalable/status/zzhuyin-en.svg
 
 %changelog
+* Tue Dec 08 2026 ZZhuyin Contributors <https://github.com/zack709/ZZhuyin> - 0.3.7-1
+- Add Candidate appearance settings tab (font family, light/dark text & background colors, live preview, reset defaults) across Windows, macOS, and Linux
+
 * Mon Dec 07 2026 ZZhuyin Contributors <https://github.com/zack709/ZZhuyin> - 0.3.6-1
 - Add About tab, manual update check button, and startup auto-update check to macOS (IMK) and Linux (IBus/GTK4)
 

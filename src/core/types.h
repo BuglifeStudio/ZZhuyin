@@ -82,6 +82,12 @@ enum class CandidateOrientation : uint8_t {
     Vertical   = 1,
 };
 
+enum class AssociatePageKey : uint8_t {
+    Space = 0,
+    Enter = 1,
+    Tab   = 2,
+};
+
 enum class BopomofoSlot : uint8_t {
     Initial = 0, // 聲母: 1..21
     Medial  = 1, // 介音: 1..3
@@ -101,6 +107,7 @@ struct EngineConfig {
     KeyboardLayout layout              = KeyboardLayout::Standard;
     CharsetFilterConfig charset_filter = {};
     bool prompt_associate_phrase       = false; // 0x0113
+    AssociatePageKey associate_page_key = AssociatePageKey::Space;
     bool default_native_mode           = true;  // 0x0114
     bool enable_punctuation_input      = true;  // 0x0115
     bool enable_warning_beep           = true;  // 0x011b

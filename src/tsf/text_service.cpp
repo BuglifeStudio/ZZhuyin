@@ -6,10 +6,12 @@
 #include "tsf/edit_session.h"
 #include "tsf/guids.h"
 #include "tsf/settings_dlg.h"
+#include "tsf/tsf_debug_log.h"
 #include "tsf/update_checker_win.h"
 
 #include <inputscope.h>
 #include <oleauto.h>
+#include <wtsapi32.h>
 #include <cwchar>
 #include <filesystem>
 #include <string>
@@ -22,6 +24,26 @@ extern void DllAddRef();
 extern void DllRelease();
 
 namespace {
+
+const char* SessionEventName(WPARAM event_type) {
+    switch (event_type) {
+    case WTS_CONSOLE_CONNECT: return "WTS_CONSOLE_CONNECT";
+    case WTS_CONSOLE_DISCONNECT: return "WTS_CONSOLE_DISCONNECT";
+    case WTS_REMOTE_CONNECT: return "WTS_REMOTE_CONNECT";
+    case WTS_REMOTE_DISCONNECT: return "WTS_REMOTE_DISCONNECT";
+    case WTS_SESSION_LOCK: return "WTS_SESSION_LOCK";
+    case WTS_SESSION_UNLOCK: return "WTS_SESSION_UNLOCK";
+    default: return "WTS_OTHER";
+    }
+}
+
+uint16_t ReadAsyncModifiers() {
+    uint16_t m = 0;
+    if (GetAsyncKeyState(VK_SHIFT) & 0x8000)   m |= zzhuyin::mod::kShift;
+    if (GetAsyncKeyState(VK_CONTROL) & 0x8000) m |= zzhuyin::mod::kControl;
+    if (GetAsyncKeyState(VK_MENU) & 0x8000)    m |= zzhuyin::mod::kAlt;
+    return m;
+}
 
 std::filesystem::path GetModuleDirectory(HINSTANCE hInst) {
     wchar_t buf[MAX_PATH] = {};
@@ -270,6 +292,12 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* ptim, TfClientId tid, DWORD d
     candidate_wnd_.Create(g_hInst);
     candidate_wnd_.SetOrientation(config_.engine.orientation);
     candidate_wnd_.SetFontSizePt(config_.ui.font_size_pt);
+    candidate_wnd_.SetFontFamily(config_.ui.font_family);
+    candidate_wnd_.SetColors(
+        config_.ui.light_bg_rgb,
+        config_.ui.light_text_rgb,
+        config_.ui.dark_bg_rgb,
+        config_.ui.dark_text_rgb);
     candidate_wnd_.SetDarkTheme(config_.ui.dark_theme);
     candidate_wnd_.SetSelectCallback([this](size_t page_offset) {
         OnCandidateMouseSelect(page_offset);
@@ -287,18 +315,23 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* ptim, TfClientId tid, DWORD d
     InitOpenCloseCompartment();
     InitLangBar();
     InitUIElementMgr();
+    InitSessionNotification();
 
     // If a document already has focus when ActivateEx is called (common in Start Menu / UWP),
     // bind active_context_ immediately so keystrokes and candidate positioning work on first key.
-    ITfDocumentMgr* focus_doc = nullptr;
-    if (SUCCEEDED(thread_mgr_->GetFocus(&focus_doc)) && focus_doc) {
-        focus_doc->GetTop(&active_context_);
-        focus_doc->Release();
-        if (active_context_) {
-            AttachContextDisabledSink(active_context_);
-            UpdatePasswordMode(active_context_);
-        }
+    RefreshFocusContext();
+    if (active_context_) {
+        UpdatePasswordMode(active_context_);
     }
+
+    TsfDebugLog::IsEnabled(/*force_refresh=*/true);
+    TsfDebugLog::Writef(
+        "ActivateEx: flags=0x%lx active_ctx=%d native=%d pwd=%d session_notif=%d",
+        static_cast<unsigned long>(dwFlags),
+        active_context_ ? 1 : 0,
+        engine_ ? (engine_->IsNativeMode() ? 1 : 0) : -1,
+        in_password_context_ ? 1 : 0,
+        session_notif_registered_ ? 1 : 0);
 
     MaybeAutoCheckUpdateOnStartup(dwFlags);
 
@@ -306,6 +339,8 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* ptim, TfClientId tid, DWORD d
 }
 
 STDMETHODIMP TextService::Deactivate() {
+    TsfDebugLog::Writef("Deactivate");
+    UninitSessionNotification();
     DetachContextDisabledSink();
     in_password_context_ = false;
     restore_native_after_password_ = false;
@@ -628,10 +663,200 @@ void TextService::SyncOpenCloseCompartment() {
     updating_compartment_ = false;
 }
 
+void TextService::RefreshOpenCloseCompartment() {
+    if (!open_close_comp_ || !engine_ || updating_compartment_) return;
+    VARIANT var{};
+    VariantInit(&var);
+    const HRESULT hr = open_close_comp_->GetValue(&var);
+    if (SUCCEEDED(hr) && var.vt == VT_I4) {
+        const bool comp_native = (var.lVal != 0);
+        if (in_password_context_) {
+            if (comp_native) {
+                SyncOpenCloseCompartment();
+            }
+        } else if (engine_->IsNativeMode() != comp_native) {
+            TsfDebugLog::Writef(
+                "RefreshOpenCloseCompartment: native %d -> %d",
+                engine_->IsNativeMode() ? 1 : 0,
+                comp_native ? 1 : 0);
+            engine_->SetNativeMode(comp_native);
+            candidate_wnd_.Hide();
+            EndUIElement();
+            if (active_context_) {
+                TerminateComposition(active_context_);
+            }
+            if (lang_bar_btn_) {
+                lang_bar_btn_->NotifyUpdate();
+            }
+        }
+    } else if (SUCCEEDED(hr) && var.vt == VT_EMPTY) {
+        TsfDebugLog::Writef("RefreshOpenCloseCompartment: VT_EMPTY, re-syncing compartment");
+        SyncOpenCloseCompartment();
+    }
+    VariantClear(&var);
+}
+
+void TextService::RefreshFocusContext() {
+    if (!thread_mgr_) return;
+    ITfDocumentMgr* focus_doc = nullptr;
+    ITfContext* top_ctx = nullptr;
+    if (SUCCEEDED(thread_mgr_->GetFocus(&focus_doc)) && focus_doc) {
+        focus_doc->GetTop(&top_ctx);
+        focus_doc->Release();
+    }
+    if (top_ctx != active_context_) {
+        DetachContextDisabledSink();
+        if (active_context_) {
+            if (composition_) {
+                TerminateComposition(active_context_);
+            }
+            active_context_->Release();
+            active_context_ = nullptr;
+        }
+        active_context_ = top_ctx;
+        if (active_context_) {
+            AttachContextDisabledSink(active_context_);
+        }
+    } else if (top_ctx) {
+        top_ctx->Release();
+    }
+}
+
+void TextService::InitSessionNotification() {
+    if (session_hwnd_) return;
+
+    constexpr wchar_t kSessionClassName[] = L"ZZhuyinTsfSessionSink";
+    WNDCLASSEXW existing{};
+    existing.cbSize = sizeof(existing);
+    if (!GetClassInfoExW(g_hInst, kSessionClassName, &existing)) {
+        WNDCLASSEXW wc{};
+        wc.cbSize = sizeof(wc);
+        wc.lpfnWndProc = &TextService::SessionWndProc;
+        wc.hInstance = g_hInst;
+        wc.lpszClassName = kSessionClassName;
+        RegisterClassExW(&wc);
+    }
+
+    session_hwnd_ = CreateWindowExW(
+        0, kSessionClassName, L"", WS_POPUP,
+        0, 0, 0, 0, nullptr, nullptr, g_hInst, this);
+    if (!session_hwnd_) return;
+
+    wtsapi_module_ = LoadLibraryW(L"wtsapi32.dll");
+    if (!wtsapi_module_) return;
+
+    using RegisterFn = BOOL(WINAPI*)(HWND, DWORD);
+    auto reg_fn = reinterpret_cast<RegisterFn>(
+        GetProcAddress(wtsapi_module_, "WTSRegisterSessionNotification"));
+    if (reg_fn && reg_fn(session_hwnd_, NOTIFY_FOR_THIS_SESSION)) {
+        session_notif_registered_ = true;
+    }
+}
+
+void TextService::UninitSessionNotification() {
+    if (session_notif_registered_ && session_hwnd_ && wtsapi_module_) {
+        using UnregisterFn = BOOL(WINAPI*)(HWND);
+        auto unreg_fn = reinterpret_cast<UnregisterFn>(
+            GetProcAddress(wtsapi_module_, "WTSUnRegisterSessionNotification"));
+        if (unreg_fn) {
+            unreg_fn(session_hwnd_);
+        }
+    }
+    session_notif_registered_ = false;
+    if (wtsapi_module_) {
+        FreeLibrary(wtsapi_module_);
+        wtsapi_module_ = nullptr;
+    }
+    if (session_hwnd_) {
+        DestroyWindow(session_hwnd_);
+        session_hwnd_ = nullptr;
+    }
+}
+
+LRESULT CALLBACK TextService::SessionWndProc(
+    HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    if (msg == WM_NCCREATE) {
+        auto* cs = reinterpret_cast<CREATESTRUCTW*>(lParam);
+        if (cs && cs->lpCreateParams) {
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(cs->lpCreateParams));
+        }
+        return TRUE;
+    }
+    if (msg == WM_WTSSESSION_CHANGE) {
+        auto* self = reinterpret_cast<TextService*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+        if (self) {
+            self->HandleSessionChange(wParam);
+        }
+        return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+void TextService::HandleSessionChange(WPARAM event_type) {
+    const bool is_disconnect_or_lock =
+        (event_type == WTS_REMOTE_DISCONNECT ||
+         event_type == WTS_CONSOLE_DISCONNECT ||
+         event_type == WTS_SESSION_LOCK);
+    const bool is_connect_or_unlock =
+        (event_type == WTS_REMOTE_CONNECT ||
+         event_type == WTS_CONSOLE_CONNECT ||
+         event_type == WTS_SESSION_UNLOCK);
+    if (!is_disconnect_or_lock && !is_connect_or_unlock) {
+        return;
+    }
+
+    TsfDebugLog::IsEnabled(/*force_refresh=*/true);
+    TsfDebugLog::Writef(
+        "SessionChange: event=%s(%u) active_ctx=%d comp=%d native=%d pwd=%d",
+        SessionEventName(event_type),
+        static_cast<unsigned int>(event_type),
+        active_context_ ? 1 : 0,
+        composition_ ? 1 : 0,
+        engine_ ? (engine_->IsNativeMode() ? 1 : 0) : -1,
+        in_password_context_ ? 1 : 0);
+
+    if (engine_) {
+        engine_->Reset();
+        engine_->SetSymbolKeyboardActive(false);
+    }
+    candidate_wnd_.Hide();
+    EndUIElement();
+    symbol_wnd_.Hide();
+
+    if (composition_) {
+        if (active_context_) {
+            TerminateComposition(active_context_);
+        }
+        if (composition_) {
+            composition_->Release();
+            composition_ = nullptr;
+        }
+    }
+
+    if (is_connect_or_unlock) {
+        RefreshFocusContext();
+        UpdatePasswordMode(active_context_);
+        RefreshOpenCloseCompartment();
+        if (lang_bar_btn_) {
+            lang_bar_btn_->NotifyUpdate();
+        }
+        TsfDebugLog::Writef(
+            "SessionChange(recovered): active_ctx=%d native=%d pwd=%d",
+            active_context_ ? 1 : 0,
+            engine_ ? (engine_->IsNativeMode() ? 1 : 0) : -1,
+            in_password_context_ ? 1 : 0);
+    }
+}
+
 STDMETHODIMP TextService::OnChange(REFGUID rguid) {
     if (IsEqualGUID(rguid, GUID_COMPARTMENT_KEYBOARD_DISABLED) ||
         IsEqualGUID(rguid, GUID_COMPARTMENT_EMPTYCONTEXT)) {
         UpdatePasswordMode(active_context_);
+        TsfDebugLog::Writef(
+            "OnChange(disabled/empty): active_ctx=%d pwd=%d native=%d",
+            active_context_ ? 1 : 0,
+            in_password_context_ ? 1 : 0,
+            engine_ ? (engine_->IsNativeMode() ? 1 : 0) : -1);
         return S_OK;
     }
     if (updating_compartment_ || !open_close_comp_ || !engine_) {
@@ -641,6 +866,11 @@ STDMETHODIMP TextService::OnChange(REFGUID rguid) {
         VARIANT var{};
         if (SUCCEEDED(open_close_comp_->GetValue(&var)) && var.vt == VT_I4) {
             const bool is_native = (var.lVal != 0);
+            TsfDebugLog::Writef(
+                "OnChange(OPENCLOSE): comp_native=%d cur_native=%d pwd=%d",
+                is_native ? 1 : 0,
+                engine_->IsNativeMode() ? 1 : 0,
+                in_password_context_ ? 1 : 0);
             if (in_password_context_ && is_native) {
                 SyncOpenCloseCompartment();
                 return S_OK;
@@ -946,6 +1176,12 @@ void TextService::ApplyPersistedConfig(const PersistedConfig& cfg) {
     SyncShiftPreservedKeys();
     candidate_wnd_.SetOrientation(cfg.engine.orientation);
     candidate_wnd_.SetFontSizePt(cfg.ui.font_size_pt);
+    candidate_wnd_.SetFontFamily(cfg.ui.font_family);
+    candidate_wnd_.SetColors(
+        cfg.ui.light_bg_rgb,
+        cfg.ui.light_text_rgb,
+        cfg.ui.dark_bg_rgb,
+        cfg.ui.dark_text_rgb);
     candidate_wnd_.SetDarkTheme(cfg.ui.dark_theme);
     symbol_wnd_.SetDarkTheme(cfg.ui.dark_theme);
     if (script_changed && lang_bar_btn_) {
@@ -971,6 +1207,9 @@ STDMETHODIMP TextService::OnSetFocus(ITfDocumentMgr* pdimFocus, ITfDocumentMgr* 
 
     DetachContextDisabledSink();
     if (active_context_) {
+        if (composition_) {
+            TerminateComposition(active_context_);
+        }
         active_context_->Release();
         active_context_ = nullptr;
     }
@@ -979,6 +1218,14 @@ STDMETHODIMP TextService::OnSetFocus(ITfDocumentMgr* pdimFocus, ITfDocumentMgr* 
     }
     AttachContextDisabledSink(active_context_);
     UpdatePasswordMode(active_context_);
+    RefreshOpenCloseCompartment();
+
+    TsfDebugLog::Writef(
+        "OnSetFocus(doc): pdim=%d active_ctx=%d native=%d pwd=%d",
+        pdimFocus ? 1 : 0,
+        active_context_ ? 1 : 0,
+        engine_ ? (engine_->IsNativeMode() ? 1 : 0) : -1,
+        in_password_context_ ? 1 : 0);
     return S_OK;
 }
 
@@ -992,7 +1239,17 @@ STDMETHODIMP TextService::OnSetFocus(BOOL fForeground) {
         candidate_wnd_.Hide();
         EndUIElement();
         symbol_wnd_.Hide();
+    } else {
+        RefreshFocusContext();
+        UpdatePasswordMode(active_context_);
+        RefreshOpenCloseCompartment();
     }
+    TsfDebugLog::Writef(
+        "OnSetFocus(key): fg=%d active_ctx=%d native=%d pwd=%d",
+        fForeground ? 1 : 0,
+        active_context_ ? 1 : 0,
+        engine_ ? (engine_->IsNativeMode() ? 1 : 0) : -1,
+        in_password_context_ ? 1 : 0);
     return S_OK;
 }
 
@@ -1029,6 +1286,7 @@ zzhuyin::KeyEvent TextService::TranslateKeyEvent(
         if (key_state[VK_SHIFT]   & 0x80) ev.modifiers |= zzhuyin::mod::kShift;
         if (key_state[VK_CONTROL] & 0x80) ev.modifiers |= zzhuyin::mod::kControl;
         if (key_state[VK_MENU]    & 0x80) ev.modifiers |= zzhuyin::mod::kAlt;
+        if ((lParam & (1LL << 29)) != 0)  ev.modifiers |= zzhuyin::mod::kAlt;
         if (key_state[VK_CAPITAL] & 0x01) ev.modifiers |= zzhuyin::mod::kCapsLock;
         if (key_state[VK_KANA]    & 0x01) ev.modifiers |= zzhuyin::mod::kKana;
 
@@ -1076,6 +1334,19 @@ STDMETHODIMP TextService::OnTestKeyDown(
         }
     }
     *pfEaten = will_handle ? TRUE : FALSE;
+    if (TsfDebugLog::IsEnabled()) {
+        TsfDebugLog::Writef(
+            "OnTestKeyDown: vk=0x%02x mod=0x%02x async=0x%02x native=%d full=%d pwd=%d state=%d eaten=%d pic=%d",
+            static_cast<unsigned int>(ev.vk_code),
+            static_cast<unsigned int>(ev.modifiers),
+            static_cast<unsigned int>(ReadAsyncModifiers()),
+            engine_->IsNativeMode() ? 1 : 0,
+            engine_->IsFullShapeMode() ? 1 : 0,
+            in_password_context_ ? 1 : 0,
+            static_cast<int>(engine_->State()),
+            *pfEaten ? 1 : 0,
+            pic ? 1 : 0);
+    }
     return S_OK;
 }
 
@@ -1086,15 +1357,37 @@ STDMETHODIMP TextService::OnKeyDown(
         *pfEaten = FALSE;
         return S_OK;
     }
-    UpdatePasswordMode(pic ? pic : active_context_);
+    ITfContext* ctx = pic ? pic : active_context_;
+    if (!ctx) {
+        RefreshFocusContext();
+        ctx = active_context_;
+    }
+    UpdatePasswordMode(ctx);
     if (in_password_context_) {
         *pfEaten = FALSE;
         return S_OK;
     }
     const auto ev = TranslateKeyEvent(wParam, lParam, /*is_key_up=*/false);
     const auto out = engine_->ProcessKey(ev);
-    *pfEaten = out.handled ? TRUE : FALSE;
-    ApplyOutput(pic, out);
+    const bool applied = ApplyOutput(ctx, out);
+    *pfEaten = (out.handled && applied) ? TRUE : FALSE;
+    if (TsfDebugLog::IsEnabled()) {
+        TsfDebugLog::Writef(
+            "OnKeyDown: vk=0x%02x mod=0x%02x async=0x%02x native=%d full=%d state=%d handled=%d applied=%d eaten=%d ctx=%d commit=%d comp=%d cand=%d",
+            static_cast<unsigned int>(ev.vk_code),
+            static_cast<unsigned int>(ev.modifiers),
+            static_cast<unsigned int>(ReadAsyncModifiers()),
+            engine_->IsNativeMode() ? 1 : 0,
+            engine_->IsFullShapeMode() ? 1 : 0,
+            static_cast<int>(engine_->State()),
+            out.handled ? 1 : 0,
+            applied ? 1 : 0,
+            *pfEaten ? 1 : 0,
+            ctx ? 1 : 0,
+            out.commit_text.empty() ? 0 : 1,
+            out.composition.empty() ? 0 : 1,
+            out.candidates.active ? 1 : 0);
+    }
     return S_OK;
 }
 
@@ -1180,10 +1473,20 @@ STDMETHODIMP TextService::OnPreservedKey(
         ApplyOutput(pic ? pic : active_context_, out);
         *pfEaten = TRUE;
     }
+    if (TsfDebugLog::IsEnabled()) {
+        TsfDebugLog::Writef(
+            "OnPreservedKey: eaten=%d native=%d full=%d pwd=%d state=%d async=0x%02x",
+            *pfEaten ? 1 : 0,
+            engine_ ? (engine_->IsNativeMode() ? 1 : 0) : -1,
+            engine_ ? (engine_->IsFullShapeMode() ? 1 : 0) : -1,
+            in_password_context_ ? 1 : 0,
+            engine_ ? static_cast<int>(engine_->State()) : -1,
+            static_cast<unsigned int>(ReadAsyncModifiers()));
+    }
     return S_OK;
 }
 
-void TextService::ApplyOutput(ITfContext* context, const zzhuyin::EngineOutput& out) {
+bool TextService::ApplyOutput(ITfContext* context, const zzhuyin::EngineOutput& out) {
     if (out.beep) {
         MessageBeep(MB_OK);
     }
@@ -1206,11 +1509,23 @@ void TextService::ApplyOutput(ITfContext* context, const zzhuyin::EngineOutput& 
         }
     }
 
+    if (!context && thread_mgr_) {
+        RefreshFocusContext();
+        context = active_context_;
+    }
+
     if (!context) {
         if (!out.candidates.active) {
             candidate_wnd_.Hide();
         }
-        return;
+        if (!out.commit_text.empty() || !out.composition.empty()) {
+            TsfDebugLog::Writef("ApplyOutput: null context with pending commit/composition");
+            if (engine_) {
+                engine_->Reset();
+            }
+            return false;
+        }
+        return true;
     }
 
     if (active_context_ != context) {
@@ -1233,15 +1548,33 @@ void TextService::ApplyOutput(ITfContext* context, const zzhuyin::EngineOutput& 
             [this, context, final_out](TfEditCookie ec) -> HRESULT {
                 return ApplyOutputInEditSession(ec, context, final_out);
             });
-        if (session) {
-            HRESULT hr_session = S_OK;
-            context->RequestEditSession(
-                client_id_, session, TF_ES_ASYNCDONTCARE | TF_ES_READWRITE, &hr_session);
-            session->Release();
+        if (!session) {
+            return false;
+        }
+        HRESULT hr_session = S_OK;
+        const HRESULT hr = context->RequestEditSession(
+            client_id_, session, TF_ES_ASYNCDONTCARE | TF_ES_READWRITE, &hr_session);
+        session->Release();
+        if (FAILED(hr) || FAILED(hr_session)) {
+            TsfDebugLog::Writef(
+                "ApplyOutput: RequestEditSession failed hr=0x%08lx hr_session=0x%08lx",
+                static_cast<unsigned long>(hr),
+                static_cast<unsigned long>(hr_session));
+            if (composition_) {
+                composition_->Release();
+                composition_ = nullptr;
+            }
+            if (engine_) {
+                engine_->Reset();
+            }
+            candidate_wnd_.Hide();
+            EndUIElement();
+            return false;
         }
     } else {
         candidate_wnd_.Hide();
     }
+    return true;
 }
 
 void TextService::SetCompositionDisplayAttribute(

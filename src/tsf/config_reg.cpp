@@ -24,6 +24,59 @@ bool WriteDword(HKEY hKey, const wchar_t* name, DWORD val) {
         reinterpret_cast<const BYTE*>(&val), sizeof(DWORD)) == ERROR_SUCCESS;
 }
 
+std::string WideToUtf8(const std::wstring& w) {
+    if (w.empty()) return {};
+    const int needed = WideCharToMultiByte(
+        CP_UTF8, 0, w.data(), static_cast<int>(w.size()), nullptr, 0, nullptr, nullptr);
+    if (needed <= 0) return {};
+    std::string out(static_cast<size_t>(needed), '\0');
+    WideCharToMultiByte(
+        CP_UTF8, 0, w.data(), static_cast<int>(w.size()), out.data(), needed, nullptr, nullptr);
+    return out;
+}
+
+std::wstring Utf8ToWide(const std::string& s) {
+    if (s.empty()) return {};
+    const int needed = MultiByteToWideChar(
+        CP_UTF8, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
+    if (needed <= 0) return {};
+    std::wstring out(static_cast<size_t>(needed), L'\0');
+    MultiByteToWideChar(
+        CP_UTF8, 0, s.data(), static_cast<int>(s.size()), out.data(), needed);
+    return out;
+}
+
+bool ReadString(HKEY hKey, const wchar_t* name, std::string& out_utf8) {
+    DWORD type = 0;
+    DWORD bytes = 0;
+    if (RegQueryValueExW(hKey, name, nullptr, &type, nullptr, &bytes) != ERROR_SUCCESS ||
+        type != REG_SZ) {
+        return false;
+    }
+    if (bytes < sizeof(wchar_t)) {
+        out_utf8.clear();
+        return true;
+    }
+    std::wstring buf(bytes / sizeof(wchar_t), L'\0');
+    if (RegQueryValueExW(
+            hKey, name, nullptr, &type, reinterpret_cast<LPBYTE>(buf.data()), &bytes) != ERROR_SUCCESS) {
+        return false;
+    }
+    while (!buf.empty() && buf.back() == L'\0') {
+        buf.pop_back();
+    }
+    out_utf8 = WideToUtf8(buf);
+    return true;
+}
+
+bool WriteString(HKEY hKey, const wchar_t* name, const std::string& utf8) {
+    const std::wstring wide = Utf8ToWide(utf8);
+    return RegSetValueExW(
+        hKey, name, 0, REG_SZ,
+        reinterpret_cast<const BYTE*>(wide.c_str()),
+        static_cast<DWORD>((wide.size() + 1) * sizeof(wchar_t))) == ERROR_SUCCESS;
+}
+
 void GrantAppContainerReadAccess(HKEY hKey) {
     if (!hKey) return;
     PSID app_pkg_sid = nullptr;
@@ -170,6 +223,9 @@ PersistedConfig ConfigStore::Load(const wchar_t* sub_key) {
     if (ReadDword(hKey, L"PromptAssociatePhrase", v)) {
         cfg.engine.prompt_associate_phrase = (v != 0);
     }
+    if (ReadDword(hKey, L"AssociatePageKey", v) && v <= 2) {
+        cfg.engine.associate_page_key = static_cast<zzhuyin::AssociatePageKey>(v);
+    }
     if (ReadDword(hKey, L"DefaultNativeMode", v)) {
         cfg.engine.default_native_mode = (v != 0);
     }
@@ -198,6 +254,19 @@ PersistedConfig ConfigStore::Load(const wchar_t* sub_key) {
         cfg.ui.font_size_pt = std::clamp(
             static_cast<int>(v), UiConfig::kMinFontSizePt, UiConfig::kMaxFontSizePt);
     }
+    ReadString(hKey, L"FontFamily", cfg.ui.font_family);
+    if (ReadDword(hKey, L"CandidateLightBgRgb", v)) {
+        cfg.ui.light_bg_rgb = v & 0xFFFFFFu;
+    }
+    if (ReadDword(hKey, L"CandidateLightTextRgb", v)) {
+        cfg.ui.light_text_rgb = v & 0xFFFFFFu;
+    }
+    if (ReadDword(hKey, L"CandidateDarkBgRgb", v)) {
+        cfg.ui.dark_bg_rgb = v & 0xFFFFFFu;
+    }
+    if (ReadDword(hKey, L"CandidateDarkTextRgb", v)) {
+        cfg.ui.dark_text_rgb = v & 0xFFFFFFu;
+    }
     if (ReadDword(hKey, L"ThemeMode", v) && v <= 2) {
         cfg.ui.theme_mode = static_cast<zzhuyin::ThemeMode>(v);
     } else if (ReadDword(hKey, L"DarkTheme", v)) {
@@ -223,6 +292,7 @@ bool ConfigStore::Save(const PersistedConfig& cfg, const wchar_t* sub_key) {
     ok &= WriteDword(hKey, L"AllowCns", cfg.engine.charset_filter.allow_cns ? 1u : 0u);
     ok &= WriteDword(hKey, L"IncludeHkscs", cfg.engine.charset_filter.include_hkscs ? 1u : 0u);
     ok &= WriteDword(hKey, L"PromptAssociatePhrase", cfg.engine.prompt_associate_phrase ? 1u : 0u);
+    ok &= WriteDword(hKey, L"AssociatePageKey", static_cast<DWORD>(cfg.engine.associate_page_key));
     ok &= WriteDword(hKey, L"DefaultNativeMode", cfg.engine.default_native_mode ? 1u : 0u);
     ok &= WriteDword(hKey, L"EnablePunctuationInput", cfg.engine.enable_punctuation_input ? 1u : 0u);
     ok &= WriteDword(hKey, L"EnableWarningBeep", cfg.engine.enable_warning_beep ? 1u : 0u);
@@ -235,6 +305,11 @@ bool ConfigStore::Save(const PersistedConfig& cfg, const wchar_t* sub_key) {
         hKey, L"FontSizePt",
         static_cast<DWORD>(std::clamp(
             cfg.ui.font_size_pt, UiConfig::kMinFontSizePt, UiConfig::kMaxFontSizePt)));
+    ok &= WriteString(hKey, L"FontFamily", cfg.ui.font_family);
+    ok &= WriteDword(hKey, L"CandidateLightBgRgb", cfg.ui.light_bg_rgb & 0xFFFFFFu);
+    ok &= WriteDword(hKey, L"CandidateLightTextRgb", cfg.ui.light_text_rgb & 0xFFFFFFu);
+    ok &= WriteDword(hKey, L"CandidateDarkBgRgb", cfg.ui.dark_bg_rgb & 0xFFFFFFu);
+    ok &= WriteDword(hKey, L"CandidateDarkTextRgb", cfg.ui.dark_text_rgb & 0xFFFFFFu);
     ok &= WriteDword(hKey, L"ThemeMode", static_cast<DWORD>(cfg.ui.theme_mode));
     ok &= WriteDword(hKey, L"DarkTheme", ResolveDarkTheme(cfg.ui) ? 1u : 0u);
 

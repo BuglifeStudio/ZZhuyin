@@ -9,6 +9,7 @@
 #include <gio/gio.h>
 #include <gtk/gtk.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstring>
@@ -20,7 +21,7 @@
 #include <vector>
 
 #ifndef ZZHUYIN_VERSION_STRING
-#define ZZHUYIN_VERSION_STRING "0.3.6"
+#define ZZHUYIN_VERSION_STRING "0.3.7"
 #endif
 
 namespace {
@@ -49,9 +50,20 @@ struct SetupUiState {
     GtkDropDown* default_mode_dd = nullptr;
     GtkDropDown* orientation_dd = nullptr;
     GtkCheckButton* assoc_cb = nullptr;
+    GtkWidget* assoc_page_key_row = nullptr;
+    GtkDropDown* assoc_page_key_dd = nullptr;
     GtkCheckButton* simplified_cb = nullptr;
     GtkCheckButton* ignore_caps_cb = nullptr;
     GtkLabel* charset_summary_lbl = nullptr;
+
+    // Candidate appearance tab
+    GtkDropDown* cand_font_dd = nullptr;
+    std::vector<std::string> cand_font_values;
+    GtkWidget* light_text_color_btn = nullptr;
+    GtkWidget* light_bg_color_btn = nullptr;
+    GtkWidget* dark_text_color_btn = nullptr;
+    GtkWidget* dark_bg_color_btn = nullptr;
+    GtkDrawingArea* cand_preview_area = nullptr;
 
     // Advanced tab
     GtkCheckButton* lshift_cb = nullptr;
@@ -114,6 +126,37 @@ std::string FormatDictionarySummary() {
     return "目前字典（" + kind + "）：\n" + res.main_path.string();
 }
 
+GdkRGBA RgbHexToGdkRgba(uint32_t rgb) {
+    GdkRGBA c{};
+    c.red = static_cast<float>((rgb >> 16) & 0xFFu) / 255.0f;
+    c.green = static_cast<float>((rgb >> 8) & 0xFFu) / 255.0f;
+    c.blue = static_cast<float>(rgb & 0xFFu) / 255.0f;
+    c.alpha = 1.0f;
+    return c;
+}
+
+uint32_t GdkRgbaToRgbHex(const GdkRGBA& c) {
+    const uint32_t r = static_cast<uint32_t>(std::clamp(static_cast<int>(std::lround(c.red * 255.0f)), 0, 255));
+    const uint32_t g = static_cast<uint32_t>(std::clamp(static_cast<int>(std::lround(c.green * 255.0f)), 0, 255));
+    const uint32_t b = static_cast<uint32_t>(std::clamp(static_cast<int>(std::lround(c.blue * 255.0f)), 0, 255));
+    return (r << 16) | (g << 8) | b;
+}
+
+G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+void SetColorBtnRgb(GtkWidget* btn, uint32_t rgb) {
+    if (!btn) return;
+    const GdkRGBA c = RgbHexToGdkRgba(rgb);
+    gtk_color_chooser_set_rgba(GTK_COLOR_CHOOSER(btn), &c);
+}
+
+uint32_t GetColorBtnRgb(GtkWidget* btn, uint32_t fallback) {
+    if (!btn) return fallback;
+    GdkRGBA c{};
+    gtk_color_chooser_get_rgba(GTK_COLOR_CHOOSER(btn), &c);
+    return GdkRgbaToRgbHex(c);
+}
+G_GNUC_END_IGNORE_DEPRECATIONS
+
 void SyncUiFromConfig(SetupUiState* st) {
     if (!st) return;
     st->syncing = true;
@@ -123,9 +166,46 @@ void SyncUiFromConfig(SetupUiState* st) {
         st->orientation_dd,
         st->cfg.engine.orientation == CandidateOrientation::Vertical ? 0 : 1);
     gtk_check_button_set_active(st->assoc_cb, st->cfg.engine.prompt_associate_phrase ? TRUE : FALSE);
+    if (st->assoc_page_key_dd) {
+        const guint key_idx = static_cast<guint>(std::clamp(static_cast<int>(st->cfg.engine.associate_page_key), 0, 2));
+        gtk_drop_down_set_selected(st->assoc_page_key_dd, key_idx);
+    }
+    if (st->assoc_page_key_row) {
+        gtk_widget_set_visible(st->assoc_page_key_row, st->cfg.engine.prompt_associate_phrase ? TRUE : FALSE);
+    }
     gtk_check_button_set_active(st->simplified_cb, st->cfg.engine.output_simplified ? TRUE : FALSE);
     gtk_check_button_set_active(st->ignore_caps_cb, st->cfg.engine.ignore_capslock ? TRUE : FALSE);
     gtk_label_set_text(st->charset_summary_lbl, FormatCharsetSummary(st->cfg.engine.charset_filter).c_str());
+
+    if (st->cand_font_dd) {
+        guint fam_idx = 0;
+        if (!st->cfg.ui.font_family.empty()) {
+            bool found = false;
+            for (size_t i = 1; i < st->cand_font_values.size(); ++i) {
+                if (st->cand_font_values[i] == st->cfg.ui.font_family) {
+                    fam_idx = static_cast<guint>(i);
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                GListModel* model = gtk_drop_down_get_model(st->cand_font_dd);
+                if (GTK_IS_STRING_LIST(model)) {
+                    gtk_string_list_append(GTK_STRING_LIST(model), st->cfg.ui.font_family.c_str());
+                    st->cand_font_values.push_back(st->cfg.ui.font_family);
+                    fam_idx = static_cast<guint>(st->cand_font_values.size() - 1);
+                }
+            }
+        }
+        gtk_drop_down_set_selected(st->cand_font_dd, fam_idx);
+    }
+    SetColorBtnRgb(st->light_text_color_btn, st->cfg.ui.light_text_rgb);
+    SetColorBtnRgb(st->light_bg_color_btn, st->cfg.ui.light_bg_rgb);
+    SetColorBtnRgb(st->dark_text_color_btn, st->cfg.ui.dark_text_rgb);
+    SetColorBtnRgb(st->dark_bg_color_btn, st->cfg.ui.dark_bg_rgb);
+    if (st->cand_preview_area) {
+        gtk_widget_queue_draw(GTK_WIDGET(st->cand_preview_area));
+    }
 
     gtk_check_button_set_active(st->lshift_cb, st->cfg.engine.left_shift_toggle_mode ? TRUE : FALSE);
     gtk_check_button_set_active(st->rshift_cb, st->cfg.engine.right_shift_toggle_mode ? TRUE : FALSE);
@@ -148,6 +228,14 @@ void ReadConfigFromUi(SetupUiState* st) {
         ? CandidateOrientation::Vertical
         : CandidateOrientation::Horizontal;
     st->cfg.engine.prompt_associate_phrase = gtk_check_button_get_active(st->assoc_cb) != FALSE;
+    if (st->assoc_page_key_dd) {
+        const guint key_idx = gtk_drop_down_get_selected(st->assoc_page_key_dd);
+        st->cfg.engine.associate_page_key = static_cast<zzhuyin::AssociatePageKey>(
+            std::min<guint>(key_idx, 2));
+    }
+    if (st->assoc_page_key_row) {
+        gtk_widget_set_visible(st->assoc_page_key_row, st->cfg.engine.prompt_associate_phrase ? TRUE : FALSE);
+    }
     st->cfg.engine.output_simplified = gtk_check_button_get_active(st->simplified_cb) != FALSE;
     st->cfg.engine.ignore_capslock = gtk_check_button_get_active(st->ignore_caps_cb) != FALSE;
 
@@ -157,6 +245,19 @@ void ReadConfigFromUi(SetupUiState* st) {
     st->cfg.engine.enable_warning_beep = gtk_check_button_get_active(st->beep_cb) != FALSE;
 
     st->cfg.engine.layout = IndexToLayout(gtk_drop_down_get_selected(st->layout_dd));
+
+    if (st->cand_font_dd) {
+        const guint fam_idx = gtk_drop_down_get_selected(st->cand_font_dd);
+        if (fam_idx < st->cand_font_values.size()) {
+            st->cfg.ui.font_family = st->cand_font_values[fam_idx];
+        } else {
+            st->cfg.ui.font_family.clear();
+        }
+    }
+    st->cfg.ui.light_text_rgb = GetColorBtnRgb(st->light_text_color_btn, zzhuyin::UiConfig::kDefaultLightTextRgb);
+    st->cfg.ui.light_bg_rgb   = GetColorBtnRgb(st->light_bg_color_btn, zzhuyin::UiConfig::kDefaultLightBgRgb);
+    st->cfg.ui.dark_text_rgb  = GetColorBtnRgb(st->dark_text_color_btn, zzhuyin::UiConfig::kDefaultDarkTextRgb);
+    st->cfg.ui.dark_bg_rgb    = GetColorBtnRgb(st->dark_bg_color_btn, zzhuyin::UiConfig::kDefaultDarkBgRgb);
 }
 
 void OnWidgetChanged(GtkWidget* widget, gpointer user_data) {
@@ -176,6 +277,109 @@ void OnDropDownChanged(GObject* object, GParamSpec* pspec, gpointer user_data) {
     if (st && st->preview_area) {
         gtk_widget_queue_draw(GTK_WIDGET(st->preview_area));
     }
+    if (st && st->cand_preview_area) {
+        gtk_widget_queue_draw(GTK_WIDGET(st->cand_preview_area));
+    }
+}
+
+void OnCandColorChanged(GtkColorButton* btn, gpointer user_data) {
+    (void)btn;
+    SetupUiState* st = static_cast<SetupUiState*>(user_data);
+    ReadConfigFromUi(st);
+    if (st && st->cand_preview_area) {
+        gtk_widget_queue_draw(GTK_WIDGET(st->cand_preview_area));
+    }
+}
+
+void OnResetCandAppearance(GtkButton* btn, gpointer user_data) {
+    (void)btn;
+    SetupUiState* st = static_cast<SetupUiState*>(user_data);
+    if (!st) return;
+    st->cfg.ui.ResetCandidateAppearance();
+    SyncUiFromConfig(st);
+}
+
+void RoundedRect(cairo_t* cr, double x, double y, double w, double h, double r);
+
+void DrawCandidatePreview(GtkDrawingArea* area,
+                          cairo_t* cr,
+                          int width,
+                          int height,
+                          gpointer user_data) {
+    (void)area;
+    SetupUiState* st = static_cast<SetupUiState*>(user_data);
+    const double gap = 12.0;
+    const double half_w = std::floor((width - gap) * 0.5);
+    const double cap_h = 18.0;
+
+    PangoLayout* pango = pango_cairo_create_layout(cr);
+    PangoFontDescription* cap_font = pango_font_description_from_string("Sans 8.5");
+    const std::string font_desc_str =
+        (st && !st->cfg.ui.font_family.empty()) ? (st->cfg.ui.font_family + " 11") : "Sans 11";
+    PangoFontDescription* item_font = pango_font_description_from_string(font_desc_str.c_str());
+
+    auto draw_card = [&](double x, const char* caption, uint32_t bg_rgb, uint32_t text_rgb, bool is_dark) {
+        pango_layout_set_font_description(pango, cap_font);
+        pango_layout_set_text(pango, caption, -1);
+        cairo_set_source_rgb(cr, 0.5, 0.5, 0.5);
+        cairo_move_to(cr, x, 0.0);
+        pango_cairo_show_layout(cr, pango);
+
+        const double cy = cap_h + 4.0;
+        const double ch = std::max(40.0, height - cy - 2.0);
+        RoundedRect(cr, x + 0.5, cy + 0.5, half_w - 1.0, ch - 1.0, 6.0);
+        cairo_set_source_rgb(
+            cr,
+            ((bg_rgb >> 16) & 0xFFu) / 255.0,
+            ((bg_rgb >> 8) & 0xFFu) / 255.0,
+            (bg_rgb & 0xFFu) / 255.0);
+        cairo_fill_preserve(cr);
+        if (is_dark) cairo_set_source_rgb(cr, 0.29, 0.29, 0.29);
+        else cairo_set_source_rgb(cr, 0.78, 0.78, 0.78);
+        cairo_set_line_width(cr, 1.0);
+        cairo_stroke(cr);
+
+        const char* samples[] = {"1. 注", "2. 音", "3. 简", "4. 体"};
+        const double pad = 6.0;
+        const double cell_w = (half_w - pad * 2.0) * 0.5;
+        const double cell_h = (ch - pad * 2.0) * 0.5;
+        pango_layout_set_font_description(pango, item_font);
+        for (int i = 0; i < 4; ++i) {
+            const double cx = x + pad + (i % 2) * cell_w;
+            const double ry = cy + pad + (i / 2) * cell_h;
+            if (i == 0) {
+                RoundedRect(cr, cx, ry, cell_w - 2.0, cell_h - 2.0, 4.0);
+                if (is_dark) cairo_set_source_rgb(cr, 15.0 / 255.0, 118.0 / 255.0, 110.0 / 255.0);
+                else cairo_set_source_rgb(cr, 0.0, 120.0 / 255.0, 215.0 / 255.0);
+                cairo_fill(cr);
+                cairo_set_source_rgb(cr, 1.0, 1.0, 1.0);
+            } else {
+                cairo_set_source_rgb(
+                    cr,
+                    ((text_rgb >> 16) & 0xFFu) / 255.0,
+                    ((text_rgb >> 8) & 0xFFu) / 255.0,
+                    (text_rgb & 0xFFu) / 255.0);
+            }
+            pango_layout_set_text(pango, samples[i], -1);
+            int tw = 0, th = 0;
+            pango_layout_get_pixel_size(pango, &tw, &th);
+            cairo_move_to(cr, cx + 5.0, ry + std::max(0.0, (cell_h - th) * 0.5));
+            pango_cairo_show_layout(cr, pango);
+        }
+    };
+
+    draw_card(0.0, "淺色主題預覽",
+              st ? st->cfg.ui.light_bg_rgb : zzhuyin::UiConfig::kDefaultLightBgRgb,
+              st ? st->cfg.ui.light_text_rgb : zzhuyin::UiConfig::kDefaultLightTextRgb,
+              false);
+    draw_card(half_w + gap, "深色主題預覽",
+              st ? st->cfg.ui.dark_bg_rgb : zzhuyin::UiConfig::kDefaultDarkBgRgb,
+              st ? st->cfg.ui.dark_text_rgb : zzhuyin::UiConfig::kDefaultDarkTextRgb,
+              true);
+
+    pango_font_description_free(cap_font);
+    pango_font_description_free(item_font);
+    g_object_unref(pango);
 }
 
 void RoundedRect(cairo_t* cr, double x, double y, double w, double h, double r) {
@@ -703,6 +907,10 @@ void ActivateApp(GtkApplication* app, gpointer user_data) {
         st->orientation_dd = GTK_DROP_DOWN(gtk_drop_down_new_from_strings(orient_items));
 
         st->assoc_cb = GTK_CHECK_BUTTON(gtk_check_button_new_with_label("輸入後提示相關字詞 (Shift+1~9)"));
+        const char* assoc_key_items[] = {"Space", "Enter", "Tab", nullptr};
+        st->assoc_page_key_dd = GTK_DROP_DOWN(gtk_drop_down_new_from_strings(assoc_key_items));
+        st->assoc_page_key_row = MakeLabeledRow("相關字詞換頁鍵：", GTK_WIDGET(st->assoc_page_key_dd));
+        gtk_widget_set_margin_start(st->assoc_page_key_row, 20);
         st->simplified_cb = GTK_CHECK_BUTTON(gtk_check_button_new_with_label("輸出簡體中文 (t2s)"));
         st->ignore_caps_cb = GTK_CHECK_BUTTON(gtk_check_button_new_with_label("忽略 Caps Lock 狀態（中文模式不受大寫鎖定影響）"));
 
@@ -726,6 +934,7 @@ void ActivateApp(GtkApplication* app, gpointer user_data) {
         gtk_box_append(GTK_BOX(page), MakeLabeledRow("預設輸入模式：", GTK_WIDGET(st->default_mode_dd)));
         gtk_box_append(GTK_BOX(page), MakeLabeledRow("候選字窗方向：", GTK_WIDGET(st->orientation_dd)));
         gtk_box_append(GTK_BOX(page), GTK_WIDGET(st->assoc_cb));
+        gtk_box_append(GTK_BOX(page), st->assoc_page_key_row);
         gtk_box_append(GTK_BOX(page), GTK_WIDGET(st->simplified_cb));
         gtk_box_append(GTK_BOX(page), GTK_WIDGET(st->ignore_caps_cb));
         gtk_box_append(GTK_BOX(page), GTK_WIDGET(charset_row));
@@ -734,10 +943,89 @@ void ActivateApp(GtkApplication* app, gpointer user_data) {
         g_signal_connect(st->default_mode_dd, "notify::selected", G_CALLBACK(OnDropDownChanged), st);
         g_signal_connect(st->orientation_dd, "notify::selected", G_CALLBACK(OnDropDownChanged), st);
         g_signal_connect(st->assoc_cb, "toggled", G_CALLBACK(OnWidgetChanged), st);
+        g_signal_connect(st->assoc_page_key_dd, "notify::selected", G_CALLBACK(OnDropDownChanged), st);
         g_signal_connect(st->simplified_cb, "toggled", G_CALLBACK(OnWidgetChanged), st);
         g_signal_connect(st->ignore_caps_cb, "toggled", G_CALLBACK(OnWidgetChanged), st);
 
         gtk_notebook_append_page(notebook, page, gtk_label_new("一般"));
+    }
+
+    // Tab 2: Candidate Appearance (候選字)
+    {
+        GtkWidget* page = MakePageBox();
+
+        GtkStringList* font_list = gtk_string_list_new(nullptr);
+        st->cand_font_values.clear();
+        st->cand_font_values.emplace_back("");
+        gtk_string_list_append(font_list, "系統預設");
+        {
+            PangoContext* pctx = gtk_widget_get_pango_context(GTK_WIDGET(win));
+            if (pctx) {
+                PangoFontFamily** families = nullptr;
+                int n_families = 0;
+                pango_context_list_families(pctx, &families, &n_families);
+                std::vector<std::string> names;
+                names.reserve(static_cast<size_t>(std::max(0, n_families)));
+                for (int i = 0; i < n_families; ++i) {
+                    const char* nm = pango_font_family_get_name(families[i]);
+                    if (nm && *nm) names.emplace_back(nm);
+                }
+                g_free(families);
+                std::sort(names.begin(), names.end());
+                names.erase(std::unique(names.begin(), names.end()), names.end());
+                for (const auto& nm : names) {
+                    st->cand_font_values.push_back(nm);
+                    gtk_string_list_append(font_list, nm.c_str());
+                }
+            }
+        }
+        st->cand_font_dd = GTK_DROP_DOWN(gtk_drop_down_new(G_LIST_MODEL(font_list), nullptr));
+        gtk_drop_down_set_enable_search(st->cand_font_dd, TRUE);
+        g_signal_connect(st->cand_font_dd, "notify::selected", G_CALLBACK(OnDropDownChanged), st);
+        gtk_box_append(GTK_BOX(page), MakeLabeledRow("候選字字型：", GTK_WIDGET(st->cand_font_dd)));
+
+        G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+        st->light_text_color_btn = gtk_color_button_new();
+        st->light_bg_color_btn = gtk_color_button_new();
+        st->dark_text_color_btn = gtk_color_button_new();
+        st->dark_bg_color_btn = gtk_color_button_new();
+        G_GNUC_END_IGNORE_DEPRECATIONS
+
+        g_signal_connect(st->light_text_color_btn, "color-set", G_CALLBACK(OnCandColorChanged), st);
+        g_signal_connect(st->light_bg_color_btn, "color-set", G_CALLBACK(OnCandColorChanged), st);
+        g_signal_connect(st->dark_text_color_btn, "color-set", G_CALLBACK(OnCandColorChanged), st);
+        g_signal_connect(st->dark_bg_color_btn, "color-set", G_CALLBACK(OnCandColorChanged), st);
+
+        auto make_color_row = [](const char* theme_lbl, GtkWidget* text_btn, GtkWidget* bg_btn) {
+            GtkBox* row = GTK_BOX(gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10));
+            GtkWidget* lbl = gtk_label_new(theme_lbl);
+            gtk_widget_set_size_request(lbl, 90, -1);
+            gtk_label_set_xalign(GTK_LABEL(lbl), 0.0f);
+            gtk_box_append(row, lbl);
+            gtk_box_append(row, gtk_label_new("文字顏色："));
+            gtk_box_append(row, text_btn);
+            GtkWidget* bg_lbl = gtk_label_new("背景顏色：");
+            gtk_widget_set_margin_start(bg_lbl, 12);
+            gtk_box_append(row, bg_lbl);
+            gtk_box_append(row, bg_btn);
+            return GTK_WIDGET(row);
+        };
+
+        gtk_box_append(GTK_BOX(page), make_color_row("淺色主題：", st->light_text_color_btn, st->light_bg_color_btn));
+        gtk_box_append(GTK_BOX(page), make_color_row("深色主題：", st->dark_text_color_btn, st->dark_bg_color_btn));
+
+        st->cand_preview_area = GTK_DRAWING_AREA(gtk_drawing_area_new());
+        gtk_drawing_area_set_content_width(st->cand_preview_area, 500);
+        gtk_drawing_area_set_content_height(st->cand_preview_area, 118);
+        gtk_drawing_area_set_draw_func(st->cand_preview_area, DrawCandidatePreview, st, nullptr);
+        gtk_box_append(GTK_BOX(page), GTK_WIDGET(st->cand_preview_area));
+
+        GtkButton* reset_cand_btn = GTK_BUTTON(gtk_button_new_with_label("還原預設"));
+        gtk_widget_set_halign(GTK_WIDGET(reset_cand_btn), GTK_ALIGN_START);
+        g_signal_connect(reset_cand_btn, "clicked", G_CALLBACK(OnResetCandAppearance), st);
+        gtk_box_append(GTK_BOX(page), GTK_WIDGET(reset_cand_btn));
+
+        gtk_notebook_append_page(notebook, page, gtk_label_new("候選字"));
     }
 
     // Tab 2: Advanced

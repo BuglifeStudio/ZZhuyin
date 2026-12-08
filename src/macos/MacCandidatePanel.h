@@ -20,6 +20,11 @@ NSRect ComputeCandidateFrameNearCaret(NSRect caretRect, NSSize panelSize, NSRect
 
 @property (nonatomic, assign) zzhuyin::CandidateOrientation orientation;
 @property (nonatomic, assign) NSInteger fontSizePt;
+@property (nonatomic, copy, nullable) NSString* fontFamily;
+@property (nonatomic, assign) uint32_t lightBgRgb;
+@property (nonatomic, assign) uint32_t lightTextRgb;
+@property (nonatomic, assign) uint32_t darkBgRgb;
+@property (nonatomic, assign) uint32_t darkTextRgb;
 @property (nonatomic, assign) BOOL darkTheme;
 @property (nonatomic, copy, nullable) void (^onSelect)(NSUInteger pageOffset);
 
