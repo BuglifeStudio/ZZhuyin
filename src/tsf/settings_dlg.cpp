@@ -1478,11 +1478,11 @@ void BuildControls(SettingsApp& app) {
     add_sep(app.tab4_ctrls, 96, 144, 360);
 
     add_label(app.tab4_ctrls, L"Copyright © 2026 zack709 / Buglife Corporation", 38, 162, 412, 20);
-    add_label(app.tab4_ctrls, L"授權條款：Apache License 2.0 + Commons Clause v1.0", 38, 186, 412, 20);
+    add_label(app.tab4_ctrls, L"授權條款：Apache License 2.0", 38, 186, 412, 20);
     add_label(
         app.tab4_ctrls,
-        L"本軟體依 Apache License 2.0 授權條款，並附加 Commons Clause License Condition v1.0 條款釋出。\r\n"
-        L"您可以自由使用、修改與散佈本軟體，但未經授權不得進行商業販售（Sell）。",
+        L"本軟體依 Apache License 2.0 授權條款釋出。\r\n"
+        L"您可以自由使用、修改與散佈本軟體（包含商業用途），惟須保留原版權聲明與授權聲明。",
         38, 214, 412, 76);
 
     add_label(app.tab4_ctrls, L"專案資訊:", 26, 304, 70, 18);

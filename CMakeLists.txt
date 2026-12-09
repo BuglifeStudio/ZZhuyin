@@ -276,7 +276,7 @@ if(UNIX AND NOT APPLE)
 
     set(CPACK_RPM_PACKAGE_NAME "ibus-zzhuyin")
     set(CPACK_RPM_FILE_NAME RPM-DEFAULT)
-    set(CPACK_RPM_PACKAGE_LICENSE "Apache-2.0 WITH Commons-Clause")
+    set(CPACK_RPM_PACKAGE_LICENSE "Apache-2.0")
     set(CPACK_RPM_PACKAGE_GROUP "System Environment/Libraries")
     set(CPACK_RPM_PACKAGE_REQUIRES "ibus")
     set(CPACK_RPM_POST_INSTALL_SCRIPT_FILE "${CMAKE_CURRENT_SOURCE_DIR}/installer/linux/postinst")

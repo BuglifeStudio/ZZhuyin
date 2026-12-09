@@ -5,7 +5,7 @@ pkgrel=1
 pkgdesc="Traditional Windows 7 style Zhuyin (Bopomofo) input method for IBus"
 arch=('x86_64' 'aarch64')
 url="https://github.com/BuglifeStudio/ZZhuyin"
-license=('LicenseRef-Apache-2.0-WITH-Commons-Clause')
+license=('Apache-2.0')
 depends=('ibus' 'gtk4' 'opencc')
 optdepends=(
     'libcanberra: warning beep support'
