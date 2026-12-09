@@ -326,11 +326,12 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* ptim, TfClientId tid, DWORD d
 
     TsfDebugLog::IsEnabled(/*force_refresh=*/true);
     TsfDebugLog::Writef(
-        "ActivateEx: flags=0x%lx active_ctx=%d native=%d pwd=%d session_notif=%d",
+        "ActivateEx: flags=0x%lx active_ctx=%d native=%d pwd=%d dis=%d session_notif=%d",
         static_cast<unsigned long>(dwFlags),
         active_context_ ? 1 : 0,
         engine_ ? (engine_->IsNativeMode() ? 1 : 0) : -1,
         in_password_context_ ? 1 : 0,
+        in_disabled_context_ ? 1 : 0,
         session_notif_registered_ ? 1 : 0);
 
     MaybeAutoCheckUpdateOnStartup(dwFlags);
@@ -342,6 +343,7 @@ STDMETHODIMP TextService::Deactivate() {
     TsfDebugLog::Writef("Deactivate");
     UninitSessionNotification();
     DetachContextDisabledSink();
+    in_disabled_context_ = false;
     in_password_context_ = false;
     restore_native_after_password_ = false;
 
@@ -841,10 +843,11 @@ void TextService::HandleSessionChange(WPARAM event_type) {
             lang_bar_btn_->NotifyUpdate();
         }
         TsfDebugLog::Writef(
-            "SessionChange(recovered): active_ctx=%d native=%d pwd=%d",
+            "SessionChange(recovered): active_ctx=%d native=%d pwd=%d dis=%d",
             active_context_ ? 1 : 0,
             engine_ ? (engine_->IsNativeMode() ? 1 : 0) : -1,
-            in_password_context_ ? 1 : 0);
+            in_password_context_ ? 1 : 0,
+            in_disabled_context_ ? 1 : 0);
     }
 }
 
@@ -853,9 +856,10 @@ STDMETHODIMP TextService::OnChange(REFGUID rguid) {
         IsEqualGUID(rguid, GUID_COMPARTMENT_EMPTYCONTEXT)) {
         UpdatePasswordMode(active_context_);
         TsfDebugLog::Writef(
-            "OnChange(disabled/empty): active_ctx=%d pwd=%d native=%d",
+            "OnChange(disabled/empty): active_ctx=%d pwd=%d dis=%d native=%d",
             active_context_ ? 1 : 0,
             in_password_context_ ? 1 : 0,
+            in_disabled_context_ ? 1 : 0,
             engine_ ? (engine_->IsNativeMode() ? 1 : 0) : -1);
         return S_OK;
     }
@@ -931,8 +935,7 @@ void TextService::DetachContextDisabledSink() {
 }
 
 bool TextService::IsPasswordContext(ITfContext* context) const {
-    if (context && (IsContextKeyboardDisabled(context) ||
-                    IsContextInputScopePassword(context, client_id_))) {
+    if (context && IsContextInputScopePassword(context, client_id_)) {
         return true;
     }
 
@@ -952,6 +955,21 @@ bool TextService::IsPasswordContext(ITfContext* context) const {
 
 void TextService::UpdatePasswordMode(ITfContext* context) {
     if (!engine_) return;
+
+    // Keep GUID_COMPARTMENT_KEYBOARD_DISABLED separate from password fields:
+    // Chromium/Electron briefly focus disabled contexts during focus transitions.
+    // Pass keys through without mutating GUID_COMPARTMENT_KEYBOARD_OPENCLOSE to avoid
+    // compartment churn back into the host app.
+    in_disabled_context_ = (context != nullptr) && IsContextKeyboardDisabled(context);
+    if (in_disabled_context_) {
+        candidate_wnd_.Hide();
+        symbol_wnd_.Hide();
+        EndUIElement();
+        if (context) {
+            TerminateComposition(context);
+        }
+    }
+
     const bool is_password = IsPasswordContext(context);
     if (is_password) {
         if (!in_password_context_) {
@@ -1195,7 +1213,7 @@ STDMETHODIMP TextService::OnUninitDocumentMgr(ITfDocumentMgr* /*pdim*/) { return
 STDMETHODIMP TextService::OnPushContext(ITfContext* /*pic*/) { return S_OK; }
 STDMETHODIMP TextService::OnPopContext(ITfContext* /*pic*/) { return S_OK; }
 
-STDMETHODIMP TextService::OnSetFocus(ITfDocumentMgr* pdimFocus, ITfDocumentMgr* /*pdimPrevFocus*/) {
+STDMETHODIMP TextService::OnSetFocus(ITfDocumentMgr* pdimFocus, ITfDocumentMgr* pdimPrevFocus) {
     if (engine_) {
         engine_->Reset();
         engine_->SetSymbolKeyboardActive(false);
@@ -1221,11 +1239,13 @@ STDMETHODIMP TextService::OnSetFocus(ITfDocumentMgr* pdimFocus, ITfDocumentMgr* 
     RefreshOpenCloseCompartment();
 
     TsfDebugLog::Writef(
-        "OnSetFocus(doc): pdim=%d active_ctx=%d native=%d pwd=%d",
-        pdimFocus ? 1 : 0,
+        "OnSetFocus(doc): pdim=%p prev=%p active_ctx=%d native=%d pwd=%d dis=%d",
+        static_cast<void*>(pdimFocus),
+        static_cast<void*>(pdimPrevFocus),
         active_context_ ? 1 : 0,
         engine_ ? (engine_->IsNativeMode() ? 1 : 0) : -1,
-        in_password_context_ ? 1 : 0);
+        in_password_context_ ? 1 : 0,
+        in_disabled_context_ ? 1 : 0);
     return S_OK;
 }
 
@@ -1245,11 +1265,12 @@ STDMETHODIMP TextService::OnSetFocus(BOOL fForeground) {
         RefreshOpenCloseCompartment();
     }
     TsfDebugLog::Writef(
-        "OnSetFocus(key): fg=%d active_ctx=%d native=%d pwd=%d",
+        "OnSetFocus(key): fg=%d active_ctx=%d native=%d pwd=%d dis=%d",
         fForeground ? 1 : 0,
         active_context_ ? 1 : 0,
         engine_ ? (engine_->IsNativeMode() ? 1 : 0) : -1,
-        in_password_context_ ? 1 : 0);
+        in_password_context_ ? 1 : 0,
+        in_disabled_context_ ? 1 : 0);
     return S_OK;
 }
 
@@ -1311,7 +1332,7 @@ STDMETHODIMP TextService::OnTestKeyDown(
         return S_OK;
     }
     UpdatePasswordMode(pic ? pic : active_context_);
-    if (in_password_context_) {
+    if (in_password_context_ || in_disabled_context_) {
         *pfEaten = FALSE;
         return S_OK;
     }
@@ -1363,7 +1384,7 @@ STDMETHODIMP TextService::OnKeyDown(
         ctx = active_context_;
     }
     UpdatePasswordMode(ctx);
-    if (in_password_context_) {
+    if (in_password_context_ || in_disabled_context_) {
         *pfEaten = FALSE;
         return S_OK;
     }
@@ -1394,7 +1415,7 @@ STDMETHODIMP TextService::OnKeyDown(
 STDMETHODIMP TextService::OnTestKeyUp(
     ITfContext* /*pic*/, WPARAM wParam, LPARAM lParam, BOOL* pfEaten) {
     if (!pfEaten) return E_INVALIDARG;
-    if (!engine_ || in_password_context_) {
+    if (!engine_ || in_password_context_ || in_disabled_context_) {
         *pfEaten = FALSE;
         return S_OK;
     }
@@ -1411,7 +1432,7 @@ STDMETHODIMP TextService::OnTestKeyUp(
 STDMETHODIMP TextService::OnKeyUp(
     ITfContext* pic, WPARAM wParam, LPARAM lParam, BOOL* pfEaten) {
     if (!pfEaten) return E_INVALIDARG;
-    if (!engine_ || in_password_context_) {
+    if (!engine_ || in_password_context_ || in_disabled_context_) {
         *pfEaten = FALSE;
         return S_OK;
     }
@@ -1428,7 +1449,7 @@ STDMETHODIMP TextService::OnPreservedKey(
     *pfEaten = FALSE;
 
     UpdatePasswordMode(pic ? pic : active_context_);
-    if (in_password_context_) {
+    if (in_password_context_ || in_disabled_context_) {
         return S_OK;
     }
 
