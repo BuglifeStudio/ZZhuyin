@@ -1,5 +1,5 @@
 Name:           ibus-zzhuyin
-Version:        0.3.8
+Version:        0.3.9
 Release:        1%{?dist}
 Summary:        Traditional Windows 7 style Zhuyin (Bopomofo) input method for IBus
 
@@ -75,6 +75,10 @@ fi
 %{_datadir}/icons/hicolor/scalable/status/zzhuyin-en.svg
 
 %changelog
+* Wed Dec 09 2026 ZZhuyin Contributors <https://github.com/BuglifeStudio/ZZhuyin> - 0.3.9-1
+- Add Apple code signing and notarization workflow for macOS releases
+- Switch project license to pure Apache-2.0 for Windows code signing eligibility
+
 * Tue Dec 08 2026 ZZhuyin Contributors <https://github.com/zack709/ZZhuyin> - 0.3.8-1
 - Upgrade taskbar/status icons to 128x128 anti-aliased rounded keycap style
 - Fix PageDown wrap-around when candidate count is an exact multiple of 9 (e.g. 36 associate phrases)
