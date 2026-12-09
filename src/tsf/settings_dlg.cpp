@@ -1488,7 +1488,7 @@ void BuildControls(SettingsApp& app) {
     add_label(app.tab4_ctrls, L"專案資訊:", 26, 304, 70, 18);
     add_sep(app.tab4_ctrls, 96, 312, 360);
 
-    add_label(app.tab4_ctrls, L"專案首頁：https://github.com/zack709/ZZhuyin", 38, 330, 412, 20);
+    add_label(app.tab4_ctrls, L"專案首頁：https://github.com/BuglifeStudio/ZZhuyin", 38, 330, 412, 20);
     add_label(app.tab4_ctrls, L"支援平台：Windows (TSF) / macOS (IMK) / Linux (IBus)", 38, 354, 412, 20);
 
     app.btn_check_update = CreateWindowExW(

@@ -7,9 +7,9 @@
 namespace zzhuyin {
 
 inline constexpr std::string_view kGitHubReleasesApiHost = "api.github.com";
-inline constexpr std::string_view kGitHubReleasesApiPath = "/repos/zack709/ZZhuyin/releases/latest";
-inline constexpr std::string_view kGitHubReleasesPageUrl = "https://github.com/zack709/ZZhuyin/releases";
-inline constexpr std::string_view kGitHubRepoUrlPrefix   = "https://github.com/zack709/ZZhuyin/";
+inline constexpr std::string_view kGitHubReleasesApiPath = "/repos/BuglifeStudio/ZZhuyin/releases/latest";
+inline constexpr std::string_view kGitHubReleasesPageUrl = "https://github.com/BuglifeStudio/ZZhuyin/releases";
+inline constexpr std::string_view kGitHubRepoUrlPrefix   = "https://github.com/BuglifeStudio/ZZhuyin/";
 
 struct SemanticVersion {
     int major = 0;

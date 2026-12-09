@@ -57,7 +57,7 @@ int main(int argc, char* argv[]) {
             ZZHUYIN_VERSION_STRING,
             "Apache-2.0 WITH Commons-Clause",
             "ZZhuyin Contributors",
-            "https://github.com/zack709/ZZhuyin",
+            "https://github.com/BuglifeStudio/ZZhuyin",
             "",
             "ibus-zzhuyin");
         g_object_ref_sink(component);

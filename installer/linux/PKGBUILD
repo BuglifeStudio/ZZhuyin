@@ -1,10 +1,10 @@
-# Maintainer: ZZhuyin Contributors <https://github.com/zack709/ZZhuyin>
+# Maintainer: ZZhuyin Contributors <https://github.com/BuglifeStudio/ZZhuyin>
 pkgname=ibus-zzhuyin
 pkgver=0.3.8
 pkgrel=1
 pkgdesc="Traditional Windows 7 style Zhuyin (Bopomofo) input method for IBus"
 arch=('x86_64' 'aarch64')
-url="https://github.com/zack709/ZZhuyin"
+url="https://github.com/BuglifeStudio/ZZhuyin"
 license=('LicenseRef-Apache-2.0-WITH-Commons-Clause')
 depends=('ibus' 'gtk4' 'opencc')
 optdepends=(
@@ -12,7 +12,7 @@ optdepends=(
     'gtk4-layer-shell: Wayland overlay support for 47-key symbol keyboard'
 )
 makedepends=('cmake' 'ninja' 'python' 'pkgconf')
-source=("$pkgname-$pkgver.tar.gz::https://github.com/zack709/ZZhuyin/archive/refs/tags/v$pkgver.tar.gz")
+source=("$pkgname-$pkgver.tar.gz::https://github.com/BuglifeStudio/ZZhuyin/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('SKIP')
 
 build() {

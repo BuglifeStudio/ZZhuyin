@@ -6,7 +6,7 @@
     <version>@PROJECT_VERSION@</version>
     <author>ZZhuyin Contributors</author>
     <license>Apache-2.0 WITH Commons-Clause</license>
-    <homepage>https://github.com/zack709/ZZhuyin</homepage>
+    <homepage>https://github.com/BuglifeStudio/ZZhuyin</homepage>
     <textdomain>ibus-zzhuyin</textdomain>
     <engines>
         <engine>

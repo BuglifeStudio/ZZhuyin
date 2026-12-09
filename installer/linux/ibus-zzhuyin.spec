@@ -4,7 +4,7 @@ Release:        1%{?dist}
 Summary:        Traditional Windows 7 style Zhuyin (Bopomofo) input method for IBus
 
 License:        Apache-2.0 WITH Commons-Clause
-URL:            https://github.com/zack709/ZZhuyin
+URL:            https://github.com/BuglifeStudio/ZZhuyin
 Source0:        %{url}/archive/refs/tags/v%{version}.tar.gz
 
 BuildRequires:  cmake >= 3.20

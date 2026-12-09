@@ -1171,7 +1171,7 @@ void ActivateApp(GtkApplication* app, gpointer user_data) {
         gtk_box_append(GTK_BOX(page), GTK_WIDGET(proj_hdr));
 
         GtkLabel* proj_lbl = GTK_LABEL(gtk_label_new(
-            "專案首頁：https://github.com/zack709/ZZhuyin\n"
+            "專案首頁：https://github.com/BuglifeStudio/ZZhuyin\n"
             "支援平台：Windows (TSF) / macOS (IMK) / Linux (IBus)"));
         gtk_label_set_xalign(proj_lbl, 0.0f);
         gtk_box_append(GTK_BOX(page), GTK_WIDGET(proj_lbl));
