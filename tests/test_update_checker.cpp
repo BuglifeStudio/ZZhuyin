@@ -46,7 +46,7 @@ TEST(UpdateCheckerVersionComparison) {
 TEST(UpdateCheckerParseGitHubReleaseJson) {
     // Includes nested objects with their own "html_url" fields to ensure only top-level fields are read.
     const std::string json = R"({
-        "url": "https://api.github.com/repos/zack709/ZZhuyin/releases/12345",
+        "url": "https://api.github.com/repos/BuglifeStudio/ZZhuyin/releases/12345",
         "author": {
             "login": "zack709",
             "html_url": "https://github.com/zack709"
@@ -54,10 +54,10 @@ TEST(UpdateCheckerParseGitHubReleaseJson) {
         "assets": [
             {
                 "name": "ZZhuyin-Setup-0.3.3-x64.exe",
-                "html_url": "https://github.com/zack709/ZZhuyin/releases/download/v0.3.3/ZZhuyin-Setup-0.3.3-x64.exe"
+                "html_url": "https://github.com/BuglifeStudio/ZZhuyin/releases/download/v0.3.3/ZZhuyin-Setup-0.3.3-x64.exe"
             }
         ],
-        "html_url": "https:\/\/github.com\/zack709\/ZZhuyin\/releases\/tag\/v0.3.3",
+        "html_url": "https:\/\/github.com\/BuglifeStudio\/ZZhuyin\/releases\/tag\/v0.3.3",
         "tag_name": "v0.3.3",
         "draft": false,
         "prerelease": false,
@@ -67,19 +67,19 @@ TEST(UpdateCheckerParseGitHubReleaseJson) {
     const auto info = zzhuyin::ParseGitHubReleaseJson(json);
     EXPECT_TRUE(info.has_value());
     EXPECT_EQ(info->tag_name, "v0.3.3");
-    EXPECT_EQ(info->html_url, "https://github.com/zack709/ZZhuyin/releases/tag/v0.3.3");
+    EXPECT_EQ(info->html_url, "https://github.com/BuglifeStudio/ZZhuyin/releases/tag/v0.3.3");
     EXPECT_FALSE(info->draft);
     EXPECT_FALSE(info->prerelease);
     EXPECT_EQ(
         zzhuyin::ResolveSafeReleaseUrl(*info),
-        "https://github.com/zack709/ZZhuyin/releases/tag/v0.3.3");
+        "https://github.com/BuglifeStudio/ZZhuyin/releases/tag/v0.3.3");
 }
 
 TEST(UpdateCheckerSafeUrlValidation) {
-    EXPECT_TRUE(zzhuyin::IsSafeReleaseUrl("https://github.com/zack709/ZZhuyin/releases/tag/v0.3.3"));
-    EXPECT_FALSE(zzhuyin::IsSafeReleaseUrl("http://github.com/zack709/ZZhuyin/releases"));
-    EXPECT_FALSE(zzhuyin::IsSafeReleaseUrl("https://evil.example.com/zack709/ZZhuyin/releases"));
-    EXPECT_FALSE(zzhuyin::IsSafeReleaseUrl("https://github.com/zack709/ZZhuyin/releases \"bad\""));
+    EXPECT_TRUE(zzhuyin::IsSafeReleaseUrl("https://github.com/BuglifeStudio/ZZhuyin/releases/tag/v0.3.3"));
+    EXPECT_FALSE(zzhuyin::IsSafeReleaseUrl("http://github.com/BuglifeStudio/ZZhuyin/releases"));
+    EXPECT_FALSE(zzhuyin::IsSafeReleaseUrl("https://evil.example.com/BuglifeStudio/ZZhuyin/releases"));
+    EXPECT_FALSE(zzhuyin::IsSafeReleaseUrl("https://github.com/BuglifeStudio/ZZhuyin/releases \"bad\""));
 
     zzhuyin::GitHubReleaseInfo untrusted{};
     untrusted.tag_name = "v0.3.3";

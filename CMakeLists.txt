@@ -261,7 +261,7 @@ if(UNIX AND NOT APPLE)
     set(CPACK_PACKAGE_NAME "ibus-zzhuyin")
     set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
     set(CPACK_PACKAGE_VENDOR "ZZhuyin Contributors")
-    set(CPACK_PACKAGE_CONTACT "https://github.com/zack709/ZZhuyin")
+    set(CPACK_PACKAGE_CONTACT "https://github.com/BuglifeStudio/ZZhuyin")
     set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Traditional Windows 7 style Zhuyin (Bopomofo) input method for IBus")
     set(CPACK_PACKAGING_INSTALL_PREFIX "/usr")
 

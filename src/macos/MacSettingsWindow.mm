@@ -748,7 +748,7 @@ NSString* BopomofoForKey(zzhuyin::KeyboardLayout layout, char ascii) {
     sep2.boxType = NSBoxSeparator;
     [v addSubview:sep2];
 
-    [v addSubview:MakeLabel(@"專案首頁：https://github.com/zack709/ZZhuyin",
+    [v addSubview:MakeLabel(@"專案首頁：https://github.com/BuglifeStudio/ZZhuyin",
                             NSMakeRect(28, sz.height - 268, sz.width - 48, 18))];
     [v addSubview:MakeLabel(@"支援平台：Windows (TSF) / macOS (IMK) / Linux (IBus)",
                             NSMakeRect(28, sz.height - 290, sz.width - 48, 18))];
