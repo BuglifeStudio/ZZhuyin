@@ -209,15 +209,96 @@ jobs:
           ctest --test-dir build-macos-release --output-on-failure
           lipo -info build-macos-release/ZZhuyin.app/Contents/MacOS/ZZhuyin
 
+      - name: Setup Apple Signing & Notarization
+        id: apple_sign
+        shell: bash
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_INSTALLER_CERTIFICATE: ${{ secrets.APPLE_INSTALLER_CERTIFICATE }}
+          APPLE_INSTALLER_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_INSTALLER_CERTIFICATE_PASSWORD }}
+          APPLE_INSTALLER_SIGNING_IDENTITY: ${{ secrets.APPLE_INSTALLER_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          APP_SIGN_IDENTITY="-"
+          PKG_SIGN_IDENTITY=""
+          NOTARIZE_PROFILE=""
+
+          if [[ -n "$APPLE_CERTIFICATE" ]]; then
+            KEYCHAIN_PATH="${RUNNER_TEMP}/zzhuyin-signing.keychain-db"
+            KEYCHAIN_PASS="$(openssl rand -hex 16)"
+
+            security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+            security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            security list-keychains -d user -s "$KEYCHAIN_PATH" $(security list-keychains -d user | tr -d '"')
+
+            echo "$APPLE_CERTIFICATE" | base64 --decode > "${RUNNER_TEMP}/app-cert.p12"
+            security import "${RUNNER_TEMP}/app-cert.p12" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+            rm -f "${RUNNER_TEMP}/app-cert.p12"
+
+            if [[ -n "$APPLE_INSTALLER_CERTIFICATE" ]]; then
+              echo "$APPLE_INSTALLER_CERTIFICATE" | base64 --decode > "${RUNNER_TEMP}/pkg-cert.p12"
+              security import "${RUNNER_TEMP}/pkg-cert.p12" -P "${APPLE_INSTALLER_CERTIFICATE_PASSWORD:-$APPLE_CERTIFICATE_PASSWORD}" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+              rm -f "${RUNNER_TEMP}/pkg-cert.p12"
+            fi
+
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            echo "KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
+
+            if [[ -n "$APPLE_SIGNING_IDENTITY" ]]; then
+              APP_SIGN_IDENTITY="$APPLE_SIGNING_IDENTITY"
+            else
+              APP_SIGN_IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -n 1)"
+              APP_SIGN_IDENTITY="${APP_SIGN_IDENTITY:--}"
+            fi
+
+            if [[ -n "$APPLE_INSTALLER_SIGNING_IDENTITY" ]]; then
+              PKG_SIGN_IDENTITY="$APPLE_INSTALLER_SIGNING_IDENTITY"
+            else
+              PKG_SIGN_IDENTITY="$(security find-identity -v "$KEYCHAIN_PATH" | sed -n 's/.*"\(Developer ID Installer: [^"]*\)".*/\1/p' | head -n 1)"
+            fi
+          fi
+
+          if [[ -n "$APPLE_ID" && -n "$APPLE_PASSWORD" && -n "$APPLE_TEAM_ID" && -n "$PKG_SIGN_IDENTITY" ]]; then
+            xcrun notarytool store-credentials "zzhuyin-notary" \
+              --apple-id "$APPLE_ID" \
+              --password "$APPLE_PASSWORD" \
+              --team-id "$APPLE_TEAM_ID"
+            NOTARIZE_PROFILE="zzhuyin-notary"
+          fi
+
+          echo "app_sign_identity=$APP_SIGN_IDENTITY" >> "$GITHUB_OUTPUT"
+          echo "pkg_sign_identity=$PKG_SIGN_IDENTITY" >> "$GITHUB_OUTPUT"
+          echo "notarize_profile=$NOTARIZE_PROFILE" >> "$GITHUB_OUTPUT"
+
       - name: Package macOS Universal (.pkg)
         shell: bash
         run: |
           chmod +x scripts/macos_package.sh installer/macos/postinstall
-          ./scripts/macos_package.sh \
-            --app build-macos-release/ZZhuyin.app \
-            --version "${{ steps.ver.outputs.version }}" \
-            --out-dir dist \
+          ARGS=(
+            --app build-macos-release/ZZhuyin.app
+            --version "${{ steps.ver.outputs.version }}"
+            --out-dir dist
             --no-dmg
+            --app-sign-identity "${{ steps.apple_sign.outputs.app_sign_identity }}"
+          )
+          if [[ -n "${{ steps.apple_sign.outputs.pkg_sign_identity }}" ]]; then
+            ARGS+=(--pkg-sign-identity "${{ steps.apple_sign.outputs.pkg_sign_identity }}")
+          fi
+          if [[ -n "${{ steps.apple_sign.outputs.notarize_profile }}" ]]; then
+            ARGS+=(--notarize-profile "${{ steps.apple_sign.outputs.notarize_profile }}")
+          fi
+          ./scripts/macos_package.sh "${ARGS[@]}"
+
+      - name: Cleanup Apple Signing Keychain
+        if: always() && env.KEYCHAIN_PATH != ''
+        shell: bash
+        run: |
+          security delete-keychain "$KEYCHAIN_PATH" || true
 
       - name: Upload macOS Universal Artifacts
         uses: actions/upload-artifact@v7
