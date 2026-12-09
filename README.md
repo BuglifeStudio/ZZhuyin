@@ -1,5 +1,7 @@
 # Z注音（ZZhuyin）
 
+**語言：** 繁體中文 | [English](README.en.md)
+
 在 **Windows 10 / 11（x64 / ARM64 / x86，TSF）**、**macOS 12+ Universal（Apple Silicon `arm64` + Intel `x86_64`，InputMethodKit）** 與 **Linux（Wayland & X11，IBus + GTK4）** 上復刻 **Windows 7 傳統注音（「ㄅ半」）** 手感與規則的繁體中文輸入法。
 
 本專案採 **純 C++20 核心邏輯層（`zzhuyin_core`）**、**跨平台設定與 YAML 序列化層（`zzhuyin_shared`）** 與 **各平台薄型原生外殼（Windows TSF COM / macOS InputMethodKit / Linux IBus + GTK4）** 分離設計，在三大桌面平台提供一致、流暢且穩定的傳統單字注音體驗。
@@ -38,7 +40,7 @@
 ### Windows
 
 #### 方式一：下載安裝檔（推薦）
-前往 [GitHub Releases](https://github.com/zack709/ZZhuyin/releases) 依系統架構下載對應的安裝程式：
+前往 [GitHub Releases](https://github.com/BuglifeStudio/ZZhuyin/releases) 依系統架構下載對應的安裝程式：
 - 64 位元 Windows（x64）：`ZZhuyin-Setup-<版本>-x64.exe`
 - Windows on ARM（ARM64）：`ZZhuyin-Setup-<版本>-arm64.exe`
 - 32 位元 Windows（或 64 位元系統上需支援 32 位元程式）：`ZZhuyin-Setup-<版本>-x86.exe`
@@ -63,7 +65,7 @@ python tools/build_zdict.py --fetch-chewing -o build-release/zzhuyin.zdict
 ### macOS（Apple Silicon + Intel Universal）
 
 #### 方式一：下載 `.pkg` 安裝檔（推薦）
-前往 [GitHub Releases](https://github.com/zack709/ZZhuyin/releases) 下載：
+前往 [GitHub Releases](https://github.com/BuglifeStudio/ZZhuyin/releases) 下載：
 - macOS 12+ Universal（Apple Silicon / Intel 通用）：`ZZhuyin-<版本>-macOS-Universal.pkg`
 
 雙擊 `.pkg` 即可安裝至 `/Library/Input Methods/ZZhuyin.app` 並自動完成輸入法註冊與啟用（若 macOS Gatekeeper 提示未驗證開發者，請對 `.pkg` 按右鍵 → **「打開」** 執行）。
@@ -89,7 +91,7 @@ python tools/build_zdict.py --fetch-chewing -o build-release/zzhuyin.zdict
 ### Linux（IBus，Wayland & X11）
 
 #### 方式一：下載發行版安裝套件（推薦）
-前往 [GitHub Releases](https://github.com/zack709/ZZhuyin/releases) 下載對應發行版套件：
+前往 [GitHub Releases](https://github.com/BuglifeStudio/ZZhuyin/releases) 下載對應發行版套件：
 - **Ubuntu / Debian（`.deb`）**：
   ```bash
   sudo apt install ./ibus-zzhuyin_<版本>_<架構>.deb
