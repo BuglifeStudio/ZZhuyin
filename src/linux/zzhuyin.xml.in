@@ -5,14 +5,14 @@
     <exec>@ZZHUYIN_IBUS_ENGINE_EXEC@ --ibus</exec>
     <version>@PROJECT_VERSION@</version>
     <author>ZZhuyin Contributors</author>
-    <license>Apache-2.0 WITH Commons-Clause</license>
+    <license>Apache-2.0</license>
     <homepage>https://github.com/BuglifeStudio/ZZhuyin</homepage>
     <textdomain>ibus-zzhuyin</textdomain>
     <engines>
         <engine>
             <name>zzhuyin</name>
             <language>zh_TW</language>
-            <license>Apache-2.0 WITH Commons-Clause</license>
+            <license>Apache-2.0</license>
             <author>ZZhuyin Contributors</author>
             <layout>us</layout>
             <longname>Z注音 (ZZhuyin)</longname>

@@ -730,12 +730,12 @@ NSString* BopomofoForKey(zzhuyin::KeyboardLayout layout, char ascii) {
 
     [v addSubview:MakeLabel(@"Copyright © 2026 zack709 / Buglife Corporation",
                             NSMakeRect(28, sz.height - 132, sz.width - 48, 18))];
-    [v addSubview:MakeLabel(@"授權條款：Apache License 2.0 + Commons Clause v1.0",
+    [v addSubview:MakeLabel(@"授權條款：Apache License 2.0",
                             NSMakeRect(28, sz.height - 154, sz.width - 48, 18))];
 
     NSTextField* lblLicense = MakeLabel(
-        @"本軟體依 Apache License 2.0 授權條款，並附加 Commons Clause License Condition v1.0 條款釋出。\n"
-        @"您可以自由使用、修改與散佈本軟體，但未經授權不得進行商業販售（Sell）。",
+        @"本軟體依 Apache License 2.0 授權條款釋出。\n"
+        @"您可以自由使用、修改與散佈本軟體（包含商業用途），惟須保留原版權聲明與授權聲明。",
         NSMakeRect(28, sz.height - 216, sz.width - 48, 54));
     lblLicense.font = [NSFont systemFontOfSize:11.5];
     lblLicense.textColor = [NSColor secondaryLabelColor];

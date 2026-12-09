@@ -281,6 +281,5 @@ python3 tools/build_zdict.py --from-text words.tsv --assoc-text assoc.tsv -o bui
 
 ## License
 
-- The source code of this project is licensed under **Apache License 2.0 + Commons Clause License Condition v1.0**; see [LICENSE](LICENSE) for details.
-  You may freely use, modify, and distribute this software, provided you do not **Sell** this software (or derivative products/services).
+- The source code of this project is licensed under **Apache License 2.0**; see [LICENSE](LICENSE) for details.
 - The open-source dictionary data bundled in release installers is derived from [libchewing-data](https://codeberg.org/chewing/libchewing-data) (LGPL-2.1-or-later).

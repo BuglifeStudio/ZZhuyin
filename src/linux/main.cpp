@@ -55,7 +55,7 @@ int main(int argc, char* argv[]) {
             "com.buglife.ibus.zzhuyin",
             "ZZhuyin Traditional Bopomofo Input Method",
             ZZHUYIN_VERSION_STRING,
-            "Apache-2.0 WITH Commons-Clause",
+            "Apache-2.0",
             "ZZhuyin Contributors",
             "https://github.com/BuglifeStudio/ZZhuyin",
             "",
@@ -67,7 +67,7 @@ int main(int argc, char* argv[]) {
             "Z注音 (ZZhuyin)",
             "Traditional Windows 7 style Zhuyin (Bopomofo) input method",
             "zh_TW",
-            "Apache-2.0 WITH Commons-Clause",
+            "Apache-2.0",
             "ZZhuyin Contributors",
             "zzhuyin",
             "us");

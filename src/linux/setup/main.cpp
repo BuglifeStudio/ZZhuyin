@@ -1151,13 +1151,13 @@ void ActivateApp(GtkApplication* app, gpointer user_data) {
 
         GtkLabel* copy_lbl = GTK_LABEL(gtk_label_new(
             "Copyright © 2026 zack709 / Buglife Corporation\n"
-            "授權條款：Apache License 2.0 + Commons Clause v1.0"));
+            "授權條款：Apache License 2.0"));
         gtk_label_set_xalign(copy_lbl, 0.0f);
         gtk_box_append(GTK_BOX(page), GTK_WIDGET(copy_lbl));
 
         GtkLabel* lic_lbl = GTK_LABEL(gtk_label_new(
-            "本軟體依 Apache License 2.0 授權條款，並附加 Commons Clause License Condition v1.0 條款釋出。\n"
-            "您可以自由使用、修改與散佈本軟體，但未經授權不得進行商業販售（Sell）。"));
+            "本軟體依 Apache License 2.0 授權條款釋出。\n"
+            "您可以自由使用、修改與散佈本軟體（包含商業用途），惟須保留原版權聲明與授權聲明。"));
         gtk_label_set_xalign(lic_lbl, 0.0f);
         gtk_label_set_wrap(lic_lbl, TRUE);
         gtk_widget_add_css_class(GTK_WIDGET(lic_lbl), "dim-label");

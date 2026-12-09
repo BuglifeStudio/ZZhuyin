@@ -281,6 +281,5 @@ python3 tools/build_zdict.py --from-text words.tsv --assoc-text assoc.tsv -o bui
 
 ## 授權條款
 
-- 本專案程式碼採用 **Apache License 2.0 + Commons Clause License Condition v1.0** 授權，詳見 [LICENSE](LICENSE)。
-  你可以自由使用、修改與散佈本軟體，但不得將本軟體（或其衍生產品／服務）用於商業販售（Sell）。
+- 本專案程式碼採用 **Apache License 2.0** 授權，詳見 [LICENSE](LICENSE)。
 - Release 安裝檔內建之開源字詞庫資料來自 [libchewing-data](https://codeberg.org/chewing/libchewing-data)（LGPL-2.1-or-later）。
