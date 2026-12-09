@@ -16,6 +16,10 @@
 - **專案授權調整為純 Apache License 2.0（配合 Windows 免費開源簽章申請需求）**：
   - 移除 [LICENSE](LICENSE) 原先附加的 `Commons Clause License Condition v1.0`，改採 OSI 核可之純 **Apache License 2.0** 授權（同步更新 [README.md](README.md)、[README.en.md](README.en.md)、[CMakeLists.txt](CMakeLists.txt)、Linux 套件設定與 Windows / macOS / Linux 三平台「關於」分頁說明），以符合 Windows 免費開源程式碼簽章服務（如 SignPath Foundation）之授權資格規範。
 
+### 問題修正
+- **修正 Windows (TSF) 於 Chromium／Electron 切換焦點時重複改寫 `OPENCLOSE` 狀態的問題（Issue #2）**：
+  - 於 [src/tsf/text_service.h](src/tsf/text_service.h) 與 [src/tsf/text_service.cpp](src/tsf/text_service.cpp) 將 `GUID_COMPARTMENT_KEYBOARD_DISABLED`（`in_disabled_context_`）與真正的密碼欄位（`IS_PASSWORD` / `ES_PASSWORD`）拆開處理；遇到 `KEYBOARD_DISABLED` 過渡 context 時僅隱藏候選／符號視窗並靜默放行按鍵，不再反覆修改 `native_mode_` 與寫入 `GUID_COMPARTMENT_KEYBOARD_OPENCLOSE`，避免在 Electron 切換焦點時引發多餘的 TSF compartment 震盪。
+
 ---
 
 ## [0.3.8] - 2026-12-09

@@ -125,6 +125,7 @@ private:
 
     ITfCompartment* ctx_disabled_comp_ = nullptr;
     DWORD ctx_disabled_sink_cookie_ = TF_INVALID_COOKIE;
+    bool in_disabled_context_ = false;
     bool in_password_context_ = false;
     bool restore_native_after_password_ = false;
 
