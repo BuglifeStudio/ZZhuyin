@@ -4,6 +4,20 @@
 
 ---
 
+## [0.3.9] - 2026-12-09
+
+### 新增與改進
+- **新增 macOS 版自動簽章與公證（Notarization）建置流程**：
+  - 於 [.github/workflows/release.yml](.github/workflows/release.yml) 加入 Apple 程式碼簽章與公證設定（匯入暫時 Keychain、簽署 `ZZhuyin.app` 與 `.pkg` 安裝檔、執行公證並在結束後自動清理 Keychain）。
+- **新增英文版 README 與專案網址更新**：
+  - 新增英文版說明文件 [README.en.md](README.en.md) 並於 [README.md](README.md) 加入語言切換連結，同時將專案首頁與更新檢查網址統一更新為 `BuglifeStudio/ZZhuyin`。
+
+### 授權變更
+- **專案授權調整為純 Apache License 2.0（配合 Windows 免費開源簽章申請需求）**：
+  - 移除 [LICENSE](LICENSE) 原先附加的 `Commons Clause License Condition v1.0`，改採 OSI 核可之純 **Apache License 2.0** 授權（同步更新 [README.md](README.md)、[README.en.md](README.en.md)、[CMakeLists.txt](CMakeLists.txt)、Linux 套件設定與 Windows / macOS / Linux 三平台「關於」分頁說明），以符合 Windows 免費開源程式碼簽章服務（如 SignPath Foundation）之授權資格規範。
+
+---
+
 ## [0.3.8] - 2026-12-09
 
 ### 新增與改進
