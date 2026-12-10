@@ -12,12 +12,28 @@ on:
         type: boolean
         required: false
         default: true
+      build_windows:
+        description: 'Build Windows installers (x64, x86, arm64)'
+        type: boolean
+        required: false
+        default: true
+      build_macos:
+        description: 'Build macOS Universal installer (.pkg)'
+        type: boolean
+        required: false
+        default: true
+      build_linux:
+        description: 'Build Linux installers (.deb & .rpm)'
+        type: boolean
+        required: false
+        default: true
 
 permissions:
   contents: write
 
 jobs:
   build-installers:
+    if: ${{ inputs.build_windows }}
     runs-on: windows-latest
     outputs:
       version: ${{ steps.ver.outputs.version }}
@@ -169,6 +185,7 @@ jobs:
             dist/ZZhuyin-Setup-*-arm64.exe
 
   build-macos-universal:
+    if: ${{ inputs.build_macos }}
     runs-on: macos-latest
     outputs:
       version: ${{ steps.ver.outputs.version }}
@@ -308,6 +325,7 @@ jobs:
             dist/ZZhuyin-*-macOS-Universal.pkg
 
   build-linux-ibus-deb:
+    if: ${{ inputs.build_linux }}
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.ver.outputs.version }}
@@ -375,6 +393,7 @@ jobs:
             dist/ibus-zzhuyin_*.deb
 
   build-linux-ibus-rpm:
+    if: ${{ inputs.build_linux }}
     runs-on: ubuntu-latest
     container:
       image: fedora:41
@@ -445,29 +464,33 @@ jobs:
 
   publish-release:
     needs: [build-installers, build-macos-universal, build-linux-ibus-deb, build-linux-ibus-rpm]
-    if: inputs.publish_release == true
+    if: ${{ !cancelled() && !failure() && inputs.publish_release && (inputs.build_windows || inputs.build_macos || inputs.build_linux) }}
     runs-on: ubuntu-latest
 
     steps:
       - name: Download Windows Installers
+        if: ${{ needs.build-installers.result == 'success' }}
         uses: actions/download-artifact@v8
         with:
           name: ZZhuyin-Installers-Windows-${{ needs.build-installers.outputs.version }}
           path: dist
 
       - name: Download macOS Universal Installers
+        if: ${{ needs.build-macos-universal.result == 'success' }}
         uses: actions/download-artifact@v8
         with:
           name: ZZhuyin-Installers-macOS-${{ needs.build-macos-universal.outputs.version }}
           path: dist
 
       - name: Download Linux DEB Installers
+        if: ${{ needs.build-linux-ibus-deb.result == 'success' }}
         uses: actions/download-artifact@v8
         with:
           name: ZZhuyin-Installers-Linux-DEB-${{ needs.build-linux-ibus-deb.outputs.version }}
           path: dist
 
       - name: Download Linux RPM Installers
+        if: ${{ needs.build-linux-ibus-rpm.result == 'success' }}
         uses: actions/download-artifact@v8
         with:
           name: ZZhuyin-Installers-Linux-RPM-${{ needs.build-linux-ibus-rpm.outputs.version }}
@@ -476,13 +499,7 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: v${{ needs.build-installers.outputs.version }}
-          name: Z注音 v${{ needs.build-installers.outputs.version }}
-          files: |
-            dist/ZZhuyin-Setup-*-x64.exe
-            dist/ZZhuyin-Setup-*-x86.exe
-            dist/ZZhuyin-Setup-*-arm64.exe
-            dist/ZZhuyin-*-macOS-Universal.pkg
-            dist/ibus-zzhuyin_*.deb
-            dist/ibus-zzhuyin-*.rpm
+          tag_name: v${{ needs.build-installers.outputs.version || needs.build-macos-universal.outputs.version || needs.build-linux-ibus-deb.outputs.version || needs.build-linux-ibus-rpm.outputs.version }}
+          name: Z注音 v${{ needs.build-installers.outputs.version || needs.build-macos-universal.outputs.version || needs.build-linux-ibus-deb.outputs.version || needs.build-linux-ibus-rpm.outputs.version }}
+          files: dist/*
           generate_release_notes: true
