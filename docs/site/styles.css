@@ -364,6 +364,7 @@ code {
 
 .hero-card-body {
   padding: 1.4rem;
+  min-height: 410px;
 }
 
 .editor-sim {
@@ -383,6 +384,24 @@ code {
   font-weight: 600;
 }
 
+.preedit:empty {
+  display: none;
+}
+
+.caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.15em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  background: var(--brand);
+  animation: caret-blink 1s steps(1) infinite;
+}
+
+@keyframes caret-blink {
+  50% { opacity: 0; }
+}
+
 .cand-window {
   margin-top: 0.45rem;
   margin-left: auto;
@@ -394,7 +413,13 @@ code {
   color: #202020;
   padding: 0.25rem;
   box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.22);
-  transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+  transition: background-color 0.2s, color 0.2s, border-color 0.2s, opacity 0.14s, transform 0.14s;
+}
+
+.cand-window.is-hidden {
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
 }
 
 .cand-window.is-dark {
