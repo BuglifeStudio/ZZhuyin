@@ -363,8 +363,9 @@ code {
 }
 
 .hero-card-body {
+  position: relative;
   padding: 1.4rem;
-  min-height: 410px;
+  height: 415px;
 }
 
 .editor-sim {
@@ -403,10 +404,14 @@ code {
 }
 
 .cand-window {
-  margin-top: 0.45rem;
-  margin-left: auto;
-  margin-right: 1.5rem;
+  position: absolute;
+  top: 6.75rem;
+  right: 2.2rem;
   width: 175px;
+  min-height: 298px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   border-radius: 2px;
   border: 1px solid #cbd5e1;
   background: #fcfcfc;
