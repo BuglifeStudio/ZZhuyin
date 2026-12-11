@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="faceGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F7FFFD"/>
+      <stop offset="100%" stop-color="#CCFBF1"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="128" height="128" rx="22" fill="#134E4A"/>
+  <rect x="5" y="5" width="118" height="118" rx="18" fill="#99F6E4"/>
+  <rect x="9" y="9" width="110" height="110" rx="15" fill="url(#faceGrad)"/>
+  <text x="64" y="66"
+        text-anchor="middle"
+        dominant-baseline="central"
+        font-family="'Noto Sans TC', 'Microsoft JhengHei', 'PingFang TC', sans-serif"
+        font-size="84"
+        font-weight="700"
+        fill="#0D5E58">ㄅ</text>
+</svg>

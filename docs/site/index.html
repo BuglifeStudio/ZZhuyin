@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Z注音（ZZhuyin）— 跨平台傳統注音（「ㄅ半」）輸入法</title>
+  <meta name="description" content="在 Windows 10/11、macOS 12+ Universal 與 Linux（IBus）上復刻 Windows 7 傳統注音（「ㄅ半」）手感與規則的繁體中文開源輸入法。純靜態固定候選排序、4-Slot 亂序拼字、100% 本機離線。">
+  <meta property="og:title" content="Z注音（ZZhuyin）— 跨平台傳統注音（「ㄅ半」）輸入法">
+  <meta property="og:description" content="重現 Windows 7 傳統注音的純粹手感。純靜態固定排序、四種鍵盤配置、支援 Windows / macOS / Linux。">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Navbar -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="#" class="brand">
+        <img src="favicon.svg" alt="Z注音圖示">
+        <span>Z注音 <span class="brand-sub">ZZhuyin</span></span>
+      </a>
+      <nav class="nav-links" aria-label="主要導覽">
+        <a href="#features">核心特色</a>
+        <a href="#playground">互動體驗</a>
+        <a href="#download">下載安裝</a>
+        <a href="#install">使用指南</a>
+        <a href="#faq">常見問題</a>
+      </nav>
+      <div class="nav-actions">
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="切換深淺色主題">🌙</button>
+        <a class="btn btn-sm btn-secondary" href="https://github.com/BuglifeStudio/ZZhuyin" target="_blank" rel="noopener">GitHub</a>
+        <a class="btn btn-sm btn-primary" href="#download">下載</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="container hero-grid">
+      <div>
+        <div class="hero-badge">
+          <span class="badge-dot"></span>
+          <span>最新版本 <strong id="latest-version">v0.3.9</strong> · Apache License 2.0</span>
+        </div>
+        <h1>重現 <span class="accent">「ㄅ半」</span><br>最純粹的傳統注音手感</h1>
+        <p class="hero-desc">
+          Z注音（ZZhuyin）是一款跨平台繁體中文輸入法，完整復刻 Windows 7 傳統注音規則。
+          <strong>純靜態固定候選排序</strong>、<strong>4-Slot 亂序拼字</strong>、<strong>100% 本機離線</strong>，為你的打字肌肉記憶而生。
+        </p>
+        <div class="hero-cta">
+          <a id="hero-download-btn" class="btn btn-primary" href="#download">立即下載</a>
+          <a class="btn btn-secondary" href="#playground">線上試打體驗</a>
+        </div>
+        <div class="platform-pills">
+          <span class="pill">Windows 10 / 11 (TSF · x64 / ARM64 / x86)</span>
+          <span class="pill">macOS 12+ Universal (Apple Silicon + Intel)</span>
+          <span class="pill">Linux (Wayland &amp; X11 · IBus + GTK4)</span>
+        </div>
+      </div>
+
+      <!-- Hero IME Mockup -->
+      <div class="hero-card" aria-label="候選視窗外觀預覽">
+        <div class="hero-card-bar">
+          <div class="window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+          <span>候選視窗雙主題預覽</span>
+          <div class="ime-preview-toggle" role="group" aria-label="切換候選視窗預覽主題">
+            <button type="button" class="active" data-preview-theme="light">淺色</button>
+            <button type="button" data-preview-theme="dark">深色</button>
+          </div>
+        </div>
+        <div class="hero-card-body">
+          <div class="editor-sim">
+            <span>熟悉的節奏，打字不跳字</span><span class="preedit">ㄓㄨˋ</span>
+          </div>
+          <div id="hero-cand-window" class="cand-window">
+            <div class="cand-list">
+              <div class="cand-item active"><span class="cand-num">1</span><span>注</span></div>
+              <div class="cand-item"><span class="cand-num">2</span><span>住</span></div>
+              <div class="cand-item"><span class="cand-num">3</span><span>助</span></div>
+              <div class="cand-item"><span class="cand-num">4</span><span>著</span></div>
+              <div class="cand-item"><span class="cand-num">5</span><span>祝</span></div>
+              <div class="cand-item"><span class="cand-num">6</span><span>駐</span></div>
+              <div class="cand-item"><span class="cand-num">7</span><span>柱</span></div>
+              <div class="cand-item"><span class="cand-num">8</span><span>築</span></div>
+              <div class="cand-item"><span class="cand-num">9</span><span>鑄</span></div>
+            </div>
+            <div class="cand-footer">
+              <span>第 1 / 2 頁 · 固定排序</span>
+              <span>Space 翻頁 · 續打自動上「注」</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section id="features" class="section">
+    <div class="container">
+      <div class="section-head">
+        <span class="section-eyebrow">核心設計</span>
+        <h2>專注單字輸入的極致流暢與穩定</h2>
+        <p>核心邏輯以純 C++20 打造，三大桌面系統共用同一套狀態機與字典引擎，手感完全一致。</p>
+      </div>
+
+      <div class="features-grid">
+        <article class="feature-card">
+          <div class="feature-icon">1</div>
+          <h3>純靜態固定候選排序</h3>
+          <p>完全不啟用動態詞頻學習（MRU）或長句自動選字。候選字順序永遠固定，保留多年累積的盲打肌肉記憶。</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon">4</div>
+          <h3>4-Slot 亂序拼字與覆蓋</h3>
+          <p>任意順序輸入聲母、介音、韻母與聲調，同槽位後鍵自動覆蓋前鍵；遇到不合法組合時僅撤銷聲調，保留已輸入的注音。</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon">⚡</div>
+          <h3>流暢連續打字</h3>
+          <p>唯一候選字無條件自動上字；選字窗開啟時直接輸入下一個注音或標點，會自動將 1 號字上字並緊接處理新按鍵。右側數字鍵盤恆輸出半形。</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon">⌨</div>
+          <h3>四種內建鍵盤配置</h3>
+          <p>完整支援 <strong>標準大千</strong>、<strong>倚天（ETen）</strong>、<strong>IBM</strong> 與 <strong>精業（Gin-Yieh）</strong>，並於設定視窗提供即時 5 排注音鍵盤預覽。</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon">，</div>
+          <h3>全形標點小鍵盤 &amp; 聯想詞</h3>
+          <p>內建 47 鍵全形標點螢幕小鍵盤（<code>Ctrl + Alt + ,</code> / macOS <code>Control + Option + ,</code>）、13 組快捷鍵，以及可自訂開關的 <code>Shift + 1～9</code> 相關字詞。</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon">🔒</div>
+          <h3>100% 本機離線與跨平台互通</h3>
+          <p>絕不記錄或上傳按鍵與輸入內容，無遙測與廣告。支援繁／簡體輸出、淺／深主題自訂字型與配色，並可透過 YAML 設定檔跨平台匯出／匯入。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive Playground -->
+  <section id="playground" class="section section-alt">
+    <div class="container">
+      <div class="section-head">
+        <span class="section-eyebrow">互動體驗</span>
+        <h2>線上試打：4-Slot 亂序拼字與鍵盤配置</h2>
+        <p>點擊下方虛擬鍵盤（或點此區塊後直接用實體鍵盤輸入），實際感受「先打韻母再補聲母」、「續打自動上字」與四種鍵盤配置。</p>
+      </div>
+
+      <div id="playground-box" class="playground-box" tabindex="0">
+        <div class="pg-toolbar">
+          <div class="layout-tabs" role="tablist" aria-label="選擇注音鍵盤配置">
+            <button type="button" class="layout-tab active" data-layout="standard">標準大千</button>
+            <button type="button" class="layout-tab" data-layout="eten">倚天 (ETen)</button>
+            <button type="button" class="layout-tab" data-layout="ibm">IBM</button>
+            <button type="button" class="layout-tab" data-layout="ginyieh">精業 (Gin-Yieh)</button>
+          </div>
+          <div class="pg-actions">
+            <button id="pg-demo-btn" type="button" class="btn btn-sm btn-primary">▶ 試打範例：注音輸入法</button>
+            <button id="pg-clear-btn" type="button" class="btn btn-sm btn-secondary">清空內容</button>
+          </div>
+        </div>
+
+        <div class="pg-stage">
+          <div class="pg-output-wrap">
+            <div>
+              <div class="pg-output-label">
+                <span>輸入結果區（點擊區塊可直接用實體鍵盤打字）</span>
+                <span id="pg-hint">試試看打：5 j 4（注）或 4 j 5（亂序拼字）</span>
+              </div>
+              <div class="pg-text-area">
+                <span id="pg-committed"></span><span id="pg-preedit" class="preedit"></span>
+              </div>
+            </div>
+            <div id="pg-slots" class="pg-slots"></div>
+          </div>
+
+          <div class="pg-candidates">
+            <div id="pg-cand-grid" class="pg-cand-grid"></div>
+            <div class="pg-cand-foot">
+              <span id="pg-page-info">等待輸入</span>
+              <span>1～9 選字 · Space 翻頁</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="pg-keyboard" class="keyboard" aria-label="虛擬注音鍵盤"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Downloads -->
+  <section id="download" class="section">
+    <div class="container">
+      <div class="section-head">
+        <span class="section-eyebrow">免費下載</span>
+        <h2>選擇你的作業系統</h2>
+        <p>所有安裝檔皆由 GitHub Actions 自動建置並發佈於 GitHub Releases，開源免費且無任何廣告元件。</p>
+      </div>
+
+      <div class="download-grid">
+        <!-- Windows -->
+        <div class="dl-card" data-os="windows">
+          <div>
+            <div class="dl-os">
+              <h3>Windows</h3>
+              <span class="dl-tag">Windows 10 / 11 (TSF)</span>
+            </div>
+            <p class="dl-meta">原生 Text Services Framework 實作，支援 x64、ARM64 與 32 位元相容環境。</p>
+          </div>
+          <div class="dl-buttons">
+            <a id="dl-win-x64" class="btn btn-primary" href="https://github.com/BuglifeStudio/ZZhuyin/releases/latest" target="_blank" rel="noopener">下載 x64 安裝檔 (.exe)</a>
+            <a id="dl-win-arm64" class="btn btn-secondary" href="https://github.com/BuglifeStudio/ZZhuyin/releases/latest" target="_blank" rel="noopener">下載 ARM64 安裝檔 (.exe)</a>
+            <a id="dl-win-x86" class="btn btn-secondary" href="https://github.com/BuglifeStudio/ZZhuyin/releases/latest" target="_blank" rel="noopener">下載 x86 安裝檔 (.exe)</a>
+          </div>
+        </div>
+
+        <!-- macOS -->
+        <div class="dl-card" data-os="macos">
+          <div>
+            <div class="dl-os">
+              <h3>macOS</h3>
+              <span class="dl-tag">macOS 12+ Universal</span>
+            </div>
+            <p class="dl-meta">原生 InputMethodKit 實作，支援 Apple Silicon 與 Intel 雙架構，已完成簽章與公證。</p>
+          </div>
+          <div class="dl-buttons">
+            <a id="dl-mac-pkg" class="btn btn-primary" href="https://github.com/BuglifeStudio/ZZhuyin/releases/latest" target="_blank" rel="noopener">下載 Universal 安裝檔 (.pkg)</a>
+          </div>
+        </div>
+
+        <!-- Linux -->
+        <div class="dl-card" data-os="linux">
+          <div>
+            <div class="dl-os">
+              <h3>Linux (IBus)</h3>
+              <span class="dl-tag">Wayland &amp; X11 · GTK4</span>
+            </div>
+            <p class="dl-meta">原生 IBus 引擎搭配 GTK4 四頁籤設定視窗，支援 Ubuntu / Debian、Fedora 與 Arch Linux。</p>
+          </div>
+          <div class="dl-buttons">
+            <a id="dl-linux-deb" class="btn btn-primary" href="https://github.com/BuglifeStudio/ZZhuyin/releases/latest" target="_blank" rel="noopener">下載 Ubuntu / Debian (.deb)</a>
+            <a id="dl-linux-rpm" class="btn btn-secondary" href="https://github.com/BuglifeStudio/ZZhuyin/releases/latest" target="_blank" rel="noopener">下載 Fedora (.rpm)</a>
+            <a class="btn btn-secondary" href="https://github.com/BuglifeStudio/ZZhuyin/blob/main/installer/linux/PKGBUILD" target="_blank" rel="noopener">查看 Arch PKGBUILD</a>
+          </div>
+        </div>
+      </div>
+
+      <p class="dl-subnote">
+        也可以前往 <a href="https://github.com/BuglifeStudio/ZZhuyin/releases" target="_blank" rel="noopener" style="text-decoration:underline;color:var(--brand);">GitHub Releases 頁面</a> 查看所有歷史版本與完整 <a href="https://github.com/BuglifeStudio/ZZhuyin/blob/main/CHANGELOG.md" target="_blank" rel="noopener" style="text-decoration:underline;color:var(--brand);">更新日誌</a>。
+      </p>
+    </div>
+  </section>
+
+  <!-- Install & Shortcuts -->
+  <section id="install" class="section section-alt">
+    <div class="container">
+      <div class="section-head">
+        <span class="section-eyebrow">快速上手</span>
+        <h2>安裝步驟與常用快速鍵</h2>
+        <p>依照你的作業系統切換分頁，一分鐘內完成設定。</p>
+      </div>
+
+      <div class="install-box">
+        <div class="install-tabs" role="tablist">
+          <button type="button" class="install-tab" data-os="windows">Windows (TSF)</button>
+          <button type="button" class="install-tab" data-os="macos">macOS (IMK)</button>
+          <button type="button" class="install-tab" data-os="linux">Linux (IBus)</button>
+        </div>
+
+        <div class="install-panel" data-os="windows">
+          <ol>
+            <li>執行下載的 <code>ZZhuyin-Setup-&lt;版本&gt;-x64.exe</code>（或 ARM64 / x86 版本）完成安裝。</li>
+            <li>按下 <code>Win + Space</code> 即可切換至 <strong>「Z注音」</strong>。</li>
+            <li>對右下角系統匣 <code>ㄅ</code>／<code>英</code> 圖示按右鍵 → <strong>「設定值」</strong>，可調整鍵盤配置、主題、字型與匯出入 YAML 設定。</li>
+          </ol>
+          <table class="shortcut-table">
+            <thead><tr><th>功能</th><th>快速鍵 / 操作方式</th></tr></thead>
+            <tbody>
+              <tr><td>中 / 英文切換</td><td><code>Ctrl + Space</code>、短按 <code>Left Shift</code>（&lt; 401 ms）或點擊系統匣圖示</td></tr>
+              <tr><td>全形標點小鍵盤</td><td><code>Ctrl + Alt + ,</code></td></tr>
+              <tr><td>選字與翻頁</td><td><code>1</code>～<code>9</code> 選字、<code>Space</code> / <code>PageDown</code> 循環翻頁、<code>PageUp</code> 上一頁</td></tr>
+              <tr><td>相關字詞（聯想詞）</td><td><code>Shift + 1</code>～<code>9</code> 或滑鼠點選（可於設定開啟）</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="install-panel" data-os="macos">
+          <ol>
+            <li>雙擊下載的 <code>ZZhuyin-&lt;版本&gt;-macOS-Universal.pkg</code> 安裝至 <code>/Library/Input Methods/ZZhuyin.app</code>。</li>
+            <li>若選單列未立即出現，請至 <strong>系統設定 → 鍵盤 → 文字輸入 → 輸入法 → 編輯...</strong> 加入 <strong>「Z注音」</strong>，或重新登出登入一次。</li>
+            <li>點選選單列圖示 → <strong>「Z注音 設定...」</strong> 可開啟原生四頁籤設定視窗，或直接切換 <strong>「輸出簡體中文」</strong>。</li>
+          </ol>
+          <table class="shortcut-table">
+            <thead><tr><th>功能</th><th>快速鍵 / 操作方式</th></tr></thead>
+            <tbody>
+              <tr><td>中 / 英文切換</td><td>透過系統輸入法快速鍵（<code>Control + Space</code>）切換至內建 ABC</td></tr>
+              <tr><td>全形標點小鍵盤</td><td><code>Control + Option + ,</code></td></tr>
+              <tr><td>選字與翻頁</td><td><code>1</code>～<code>9</code> 選字、<code>Space</code> / <code>PageDown</code> 循環翻頁</td></tr>
+              <tr><td>移除軟體</td><td>執行 <code>./scripts/macos_uninstall.sh --system</code> 或刪除 <code>/Library/Input Methods/ZZhuyin.app</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="install-panel" data-os="linux">
+          <ol>
+            <li>Ubuntu / Debian 執行 <code>sudo apt install ./ibus-zzhuyin_*.deb</code>；Fedora 執行 <code>sudo dnf install ./ibus-zzhuyin-*.rpm</code>。</li>
+            <li>執行 <code>ibus restart</code>（或重新登入桌面工作階段）。</li>
+            <li>前往 <strong>設定 → 鍵盤 → 輸入來源</strong> 加入 <strong>「中文（台灣）→ Z注音 (ZZhuyin)」</strong>。</li>
+          </ol>
+          <table class="shortcut-table">
+            <thead><tr><th>功能</th><th>快速鍵 / 操作方式</th></tr></thead>
+            <tbody>
+              <tr><td>中 / 英文切換</td><td><code>Ctrl + Space</code>、短按 <code>Left Shift</code>（&lt; 401 ms）或面板屬性選單</td></tr>
+              <tr><td>全形標點小鍵盤</td><td><code>Ctrl + Alt + ,</code></td></tr>
+              <tr><td>開啟 GTK4 設定視窗</td><td>面板選單 <strong>「Z注音 設定...」</strong> 或執行 <code>ibus-setup-zzhuyin</code></td></tr>
+              <tr><td>設定檔位置</td><td><code>~/.config/zzhuyin/config.yaml</code>（儲存後即時熱重載）</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq" class="section">
+    <div class="container">
+      <div class="section-head">
+        <span class="section-eyebrow">常見問題</span>
+        <h2>FAQ</h2>
+      </div>
+
+      <div class="faq-list">
+        <details class="faq-item">
+          <summary>Z注音跟 Windows 內建「微軟新注音」有什麼不同？</summary>
+          <p>微軟新注音會自動猜詞與動態調整候選字順序；Z注音則完整復刻 Windows 7 傳統注音（「ㄅ半」）的單字輸入模式，採用純靜態固定候選排序，不會突然改變你習慣的選字編號，並支援 4-Slot 亂序拼字與連續打字自動上字。</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>可以匯入原本 Windows 7 傳統注音的自訂字庫嗎？</summary>
+          <p>可以。Z注音預設內建開源字庫 <code>zzhuyin.zdict</code>，同時相容 Windows 7 傳統注音字庫（<code>IMTCPH.IMD</code> / <code>LCPTR.TBL</code> / <code>LCPHRASE.TBL</code>）。macOS 可放置於 <code>~/Library/Application Support/ZZhuyin/</code>、Linux 可放置於 <code>~/.local/share/zzhuyin/</code> 目錄下優先載入。</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Z注音會蒐集或上傳我打過的文字嗎？</summary>
+          <p>絕對不會。所有注音組字、查表與個人設定皆 100% 在本機裝置離線完成，不含任何遙測、分析追蹤或廣告元件。僅在您手動或設定開啟「更新檢查」時，會向 GitHub Releases API 發送唯讀請求比對版本號。</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>我在不同電腦或系統之間換機，設定可以同步嗎？</summary>
+          <p>可以。Windows、macOS 與 Linux 三平台的設定視窗皆內建 <strong>YAML 設定檔匯出／匯入</strong> 功能，包含鍵盤配置、候選字字型、深淺色配色與偏好選項皆可完整跨平台互通。</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>© 2026 BuglifeStudio · Z注音（ZZhuyin）採用 <strong>Apache License 2.0</strong> 開源授權</div>
+      <div class="footer-links">
+        <a href="https://github.com/BuglifeStudio/ZZhuyin" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/BuglifeStudio/ZZhuyin/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/BuglifeStudio/ZZhuyin/blob/main/PRIVACY.md" target="_blank" rel="noopener">隱私權政策</a>
+        <a href="https://github.com/BuglifeStudio/ZZhuyin/blob/main/CHANGELOG.md" target="_blank" rel="noopener">更新日誌</a>
+        <a href="https://github.com/BuglifeStudio/ZZhuyin/issues" target="_blank" rel="noopener">問題回報</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
