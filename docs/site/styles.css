@@ -337,31 +337,6 @@ code {
   background: var(--border-strong);
 }
 
-.ime-preview-toggle {
-  display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  overflow: hidden;
-  background: var(--bg-elevated);
-}
-
-.ime-preview-toggle button {
-  border: 0;
-  background: transparent;
-  color: var(--text-soft);
-  padding: 0.2rem 0.55rem;
-  font-size: 0.78rem;
-}
-
-.ime-preview-toggle button.active {
-  background: var(--brand);
-  color: #fff;
-}
-
-[data-theme="dark"] .ime-preview-toggle button.active {
-  color: #042f2e;
-}
-
 .hero-card-body {
   position: relative;
   padding: 1.4rem;
@@ -427,7 +402,7 @@ code {
   pointer-events: none;
 }
 
-.cand-window.is-dark {
+[data-theme="dark"] .cand-window {
   background: #202020;
   color: #f0f0f0;
   border-color: #404040;
@@ -454,8 +429,8 @@ code {
   background: #e8ecef;
 }
 
-.cand-window.is-dark .cand-item.hover-demo,
-.cand-window.is-dark .cand-item:hover {
+[data-theme="dark"] .cand-item.hover-demo,
+[data-theme="dark"] .cand-item:hover {
   background: #383838;
 }
 
@@ -465,8 +440,8 @@ code {
   color: #ffffff;
 }
 
-.cand-window.is-dark .cand-item.active,
-.cand-window.is-dark .cand-item.active:hover {
+[data-theme="dark"] .cand-item.active,
+[data-theme="dark"] .cand-item.active:hover {
   background: #0e746c;
   color: #ffffff;
 }

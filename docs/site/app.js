@@ -31,16 +31,6 @@
   }
 
   const candPreview = document.getElementById("hero-cand-window");
-  const previewBtns = document.querySelectorAll("[data-preview-theme]");
-  previewBtns.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const mode = btn.getAttribute("data-preview-theme");
-      previewBtns.forEach((b) => b.classList.toggle("active", b === btn));
-      if (candPreview) {
-        candPreview.classList.toggle("is-dark", mode === "dark");
-      }
-    });
-  });
 
   // ---- 2. OS Detection & Install Tabs ----
   function detectOS() {
