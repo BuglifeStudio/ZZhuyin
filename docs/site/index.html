@@ -21,7 +21,6 @@
       </a>
       <nav class="nav-links" aria-label="主要導覽">
         <a href="#features">核心特色</a>
-        <a href="#playground">互動體驗</a>
         <a href="#download">下載安裝</a>
         <a href="#install">使用指南</a>
         <a href="#faq">常見問題</a>
@@ -49,7 +48,7 @@
         </p>
         <div class="hero-cta">
           <a id="hero-download-btn" class="btn btn-primary" href="#download">立即下載</a>
-          <a class="btn btn-secondary" href="#playground">線上試打體驗</a>
+          <a class="btn btn-secondary" href="#features">查看核心特色</a>
         </div>
         <div class="platform-pills">
           <span class="pill">Windows 10 / 11 (TSF · x64 / ARM64 / x86)</span>
@@ -143,59 +142,8 @@
     </div>
   </section>
 
-  <!-- Interactive Playground -->
-  <section id="playground" class="section section-alt">
-    <div class="container">
-      <div class="section-head">
-        <span class="section-eyebrow">互動體驗</span>
-        <h2>線上試打：4-Slot 亂序拼字與鍵盤配置</h2>
-        <p>點擊下方虛擬鍵盤（或點此區塊後直接用實體鍵盤輸入），實際感受「先打韻母再補聲母」、「續打自動上字」與四種鍵盤配置。</p>
-      </div>
-
-      <div id="playground-box" class="playground-box" tabindex="0">
-        <div class="pg-toolbar">
-          <div class="layout-tabs" role="tablist" aria-label="選擇注音鍵盤配置">
-            <button type="button" class="layout-tab active" data-layout="standard">標準大千</button>
-            <button type="button" class="layout-tab" data-layout="eten">倚天 (ETen)</button>
-            <button type="button" class="layout-tab" data-layout="ibm">IBM</button>
-            <button type="button" class="layout-tab" data-layout="ginyieh">精業 (Gin-Yieh)</button>
-          </div>
-          <div class="pg-actions">
-            <button id="pg-demo-btn" type="button" class="btn btn-sm btn-primary">▶ 試打範例：注音輸入法</button>
-            <button id="pg-clear-btn" type="button" class="btn btn-sm btn-secondary">清空內容</button>
-          </div>
-        </div>
-
-        <div class="pg-stage">
-          <div class="pg-output-wrap">
-            <div>
-              <div class="pg-output-label">
-                <span>輸入結果區（點擊區塊可直接用實體鍵盤打字）</span>
-                <span id="pg-hint">試試看打：5 j 4（注）或 4 j 5（亂序拼字）</span>
-              </div>
-              <div class="pg-text-area">
-                <span id="pg-committed"></span><span id="pg-preedit" class="preedit"></span>
-              </div>
-            </div>
-            <div id="pg-slots" class="pg-slots"></div>
-          </div>
-
-          <div class="pg-candidates">
-            <div id="pg-cand-grid" class="pg-cand-grid"></div>
-            <div class="pg-cand-foot">
-              <span id="pg-page-info">等待輸入</span>
-              <span>1～9 選字 · Space 翻頁</span>
-            </div>
-          </div>
-        </div>
-
-        <div id="pg-keyboard" class="keyboard" aria-label="虛擬注音鍵盤"></div>
-      </div>
-    </div>
-  </section>
-
   <!-- Downloads -->
-  <section id="download" class="section">
+  <section id="download" class="section section-alt">
     <div class="container">
       <div class="section-head">
         <span class="section-eyebrow">免費下載</span>
@@ -258,7 +206,7 @@
   </section>
 
   <!-- Install & Shortcuts -->
-  <section id="install" class="section section-alt">
+  <section id="install" class="section">
     <div class="container">
       <div class="section-head">
         <span class="section-eyebrow">快速上手</span>
@@ -328,7 +276,7 @@
   </section>
 
   <!-- FAQ -->
-  <section id="faq" class="section">
+  <section id="faq" class="section section-alt">
     <div class="container">
       <div class="section-head">
         <span class="section-eyebrow">常見問題</span>
