@@ -56,13 +56,18 @@ struct SetupUiState {
     GtkCheckButton* ignore_caps_cb = nullptr;
     GtkLabel* charset_summary_lbl = nullptr;
 
-    // Candidate appearance tab
+    // Appearance tab
+    GtkDropDown* appearance_style_dd = nullptr;
+    GtkWidget* theme_mode_row = nullptr;
+    GtkDropDown* theme_mode_dd = nullptr;
+    GtkWidget* cand_font_row = nullptr;
     GtkDropDown* cand_font_dd = nullptr;
     std::vector<std::string> cand_font_values;
-    GtkWidget* light_text_color_btn = nullptr;
-    GtkWidget* light_bg_color_btn = nullptr;
-    GtkWidget* dark_text_color_btn = nullptr;
-    GtkWidget* dark_bg_color_btn = nullptr;
+    GtkWidget* custom_colors_row = nullptr;
+    GtkWidget* custom_text_color_btn = nullptr;
+    GtkWidget* custom_bg_color_btn = nullptr;
+    GtkWidget* custom_sel_bg_color_btn = nullptr;
+    GtkWidget* reset_custom_btn = nullptr;
     GtkDrawingArea* cand_preview_area = nullptr;
 
     // Advanced tab
@@ -157,6 +162,18 @@ uint32_t GetColorBtnRgb(GtkWidget* btn, uint32_t fallback) {
 }
 G_GNUC_END_IGNORE_DEPRECATIONS
 
+void SyncLinuxAppearanceVisibility(SetupUiState* st) {
+    if (!st) return;
+    const auto style = st->cfg.ui.appearance_style;
+    const bool show_theme =
+        (style == zzhuyin::AppearanceStyle::ZZhuyin || style == zzhuyin::AppearanceStyle::YahooKeyKey);
+    const bool show_custom = (style == zzhuyin::AppearanceStyle::Custom);
+    if (st->theme_mode_row) gtk_widget_set_visible(st->theme_mode_row, show_theme ? TRUE : FALSE);
+    if (st->cand_font_row) gtk_widget_set_visible(st->cand_font_row, TRUE);
+    if (st->custom_colors_row) gtk_widget_set_visible(st->custom_colors_row, show_custom ? TRUE : FALSE);
+    if (st->reset_custom_btn) gtk_widget_set_visible(st->reset_custom_btn, show_custom ? TRUE : FALSE);
+}
+
 void SyncUiFromConfig(SetupUiState* st) {
     if (!st) return;
     st->syncing = true;
@@ -199,10 +216,20 @@ void SyncUiFromConfig(SetupUiState* st) {
         }
         gtk_drop_down_set_selected(st->cand_font_dd, fam_idx);
     }
-    SetColorBtnRgb(st->light_text_color_btn, st->cfg.ui.light_text_rgb);
-    SetColorBtnRgb(st->light_bg_color_btn, st->cfg.ui.light_bg_rgb);
-    SetColorBtnRgb(st->dark_text_color_btn, st->cfg.ui.dark_text_rgb);
-    SetColorBtnRgb(st->dark_bg_color_btn, st->cfg.ui.dark_bg_rgb);
+    if (st->appearance_style_dd) {
+        gtk_drop_down_set_selected(
+            st->appearance_style_dd,
+            static_cast<guint>(std::clamp(static_cast<int>(st->cfg.ui.appearance_style), 0, 3)));
+    }
+    if (st->theme_mode_dd) {
+        gtk_drop_down_set_selected(
+            st->theme_mode_dd,
+            static_cast<guint>(std::clamp(static_cast<int>(st->cfg.ui.theme_mode), 0, 2)));
+    }
+    SetColorBtnRgb(st->custom_text_color_btn, st->cfg.ui.custom_text_rgb);
+    SetColorBtnRgb(st->custom_bg_color_btn, st->cfg.ui.custom_bg_rgb);
+    SetColorBtnRgb(st->custom_sel_bg_color_btn, st->cfg.ui.custom_sel_bg_rgb);
+    SyncLinuxAppearanceVisibility(st);
     if (st->cand_preview_area) {
         gtk_widget_queue_draw(GTK_WIDGET(st->cand_preview_area));
     }
@@ -254,10 +281,19 @@ void ReadConfigFromUi(SetupUiState* st) {
             st->cfg.ui.font_family.clear();
         }
     }
-    st->cfg.ui.light_text_rgb = GetColorBtnRgb(st->light_text_color_btn, zzhuyin::UiConfig::kDefaultLightTextRgb);
-    st->cfg.ui.light_bg_rgb   = GetColorBtnRgb(st->light_bg_color_btn, zzhuyin::UiConfig::kDefaultLightBgRgb);
-    st->cfg.ui.dark_text_rgb  = GetColorBtnRgb(st->dark_text_color_btn, zzhuyin::UiConfig::kDefaultDarkTextRgb);
-    st->cfg.ui.dark_bg_rgb    = GetColorBtnRgb(st->dark_bg_color_btn, zzhuyin::UiConfig::kDefaultDarkBgRgb);
+    if (st->appearance_style_dd) {
+        st->cfg.ui.appearance_style = static_cast<zzhuyin::AppearanceStyle>(
+            std::min<guint>(gtk_drop_down_get_selected(st->appearance_style_dd), 3));
+    }
+    if (st->theme_mode_dd) {
+        st->cfg.ui.theme_mode = static_cast<zzhuyin::ThemeMode>(
+            std::min<guint>(gtk_drop_down_get_selected(st->theme_mode_dd), 2));
+        st->cfg.ui.dark_theme = (st->cfg.ui.theme_mode == zzhuyin::ThemeMode::Dark);
+    }
+    st->cfg.ui.custom_text_rgb   = GetColorBtnRgb(st->custom_text_color_btn, zzhuyin::UiConfig::kDefaultCustomTextRgb);
+    st->cfg.ui.custom_bg_rgb     = GetColorBtnRgb(st->custom_bg_color_btn, zzhuyin::UiConfig::kDefaultCustomBgRgb);
+    st->cfg.ui.custom_sel_bg_rgb = GetColorBtnRgb(st->custom_sel_bg_color_btn, zzhuyin::UiConfig::kDefaultCustomSelBgRgb);
+    SyncLinuxAppearanceVisibility(st);
 }
 
 void OnWidgetChanged(GtkWidget* widget, gpointer user_data) {
@@ -291,7 +327,7 @@ void OnCandColorChanged(GtkColorButton* btn, gpointer user_data) {
     }
 }
 
-void OnResetCandAppearance(GtkButton* btn, gpointer user_data) {
+void OnResetCustomAppearance(GtkButton* btn, gpointer user_data) {
     (void)btn;
     SetupUiState* st = static_cast<SetupUiState*>(user_data);
     if (!st) return;
@@ -300,84 +336,81 @@ void OnResetCandAppearance(GtkButton* btn, gpointer user_data) {
 }
 
 void RoundedRect(cairo_t* cr, double x, double y, double w, double h, double r);
+bool IsDarkThemeWidget(GtkWidget* widget);
 
 void DrawCandidatePreview(GtkDrawingArea* area,
                           cairo_t* cr,
                           int width,
                           int height,
                           gpointer user_data) {
-    (void)area;
     SetupUiState* st = static_cast<SetupUiState*>(user_data);
-    const double gap = 12.0;
-    const double half_w = std::floor((width - gap) * 0.5);
-    const double cap_h = 18.0;
+    bool is_dark = IsDarkThemeWidget(GTK_WIDGET(area));
+    if (st) {
+        if (st->cfg.ui.theme_mode == zzhuyin::ThemeMode::Dark) is_dark = true;
+        else if (st->cfg.ui.theme_mode == zzhuyin::ThemeMode::Light) is_dark = false;
+    }
 
+    const double card_w = std::min(static_cast<double>(width), 230.0);
     PangoLayout* pango = pango_cairo_create_layout(cr);
-    PangoFontDescription* cap_font = pango_font_description_from_string("Sans 8.5");
     const std::string font_desc_str =
         (st && !st->cfg.ui.font_family.empty()) ? (st->cfg.ui.font_family + " 11") : "Sans 11";
     PangoFontDescription* item_font = pango_font_description_from_string(font_desc_str.c_str());
 
-    auto draw_card = [&](double x, const char* caption, uint32_t bg_rgb, uint32_t text_rgb, bool is_dark) {
-        pango_layout_set_font_description(pango, cap_font);
-        pango_layout_set_text(pango, caption, -1);
-        cairo_set_source_rgb(cr, 0.5, 0.5, 0.5);
-        cairo_move_to(cr, x, 0.0);
-        pango_cairo_show_layout(cr, pango);
+    const zzhuyin::UiConfig ui = st ? st->cfg.ui : zzhuyin::UiConfig{};
+    const auto rc_colors = zzhuyin::ResolveCandidateColors(ui, is_dark);
 
-        const double cy = cap_h + 4.0;
-        const double ch = std::max(40.0, height - cy - 2.0);
-        RoundedRect(cr, x + 0.5, cy + 0.5, half_w - 1.0, ch - 1.0, 6.0);
-        cairo_set_source_rgb(
-            cr,
-            ((bg_rgb >> 16) & 0xFFu) / 255.0,
-            ((bg_rgb >> 8) & 0xFFu) / 255.0,
-            (bg_rgb & 0xFFu) / 255.0);
-        cairo_fill_preserve(cr);
-        if (is_dark) cairo_set_source_rgb(cr, 0.29, 0.29, 0.29);
-        else cairo_set_source_rgb(cr, 0.78, 0.78, 0.78);
-        cairo_set_line_width(cr, 1.0);
-        cairo_stroke(cr);
+    const double cy = 2.0;
+    const double ch = std::max(40.0, height - 4.0);
+    RoundedRect(cr, 0.5, cy + 0.5, card_w - 1.0, ch - 1.0, 6.0);
+    cairo_set_source_rgb(
+        cr,
+        ((rc_colors.bg_rgb >> 16) & 0xFFu) / 255.0,
+        ((rc_colors.bg_rgb >> 8) & 0xFFu) / 255.0,
+        (rc_colors.bg_rgb & 0xFFu) / 255.0);
+    cairo_fill_preserve(cr);
+    cairo_set_source_rgb(
+        cr,
+        ((rc_colors.border_rgb >> 16) & 0xFFu) / 255.0,
+        ((rc_colors.border_rgb >> 8) & 0xFFu) / 255.0,
+        (rc_colors.border_rgb & 0xFFu) / 255.0);
+    cairo_set_line_width(cr, 1.0);
+    cairo_stroke(cr);
 
-        const char* samples[] = {"1. 注", "2. 音", "3. 简", "4. 体"};
-        const double pad = 6.0;
-        const double cell_w = (half_w - pad * 2.0) * 0.5;
-        const double cell_h = (ch - pad * 2.0) * 0.5;
-        pango_layout_set_font_description(pango, item_font);
-        for (int i = 0; i < 4; ++i) {
-            const double cx = x + pad + (i % 2) * cell_w;
-            const double ry = cy + pad + (i / 2) * cell_h;
-            if (i == 0) {
-                RoundedRect(cr, cx, ry, cell_w - 2.0, cell_h - 2.0, 4.0);
-                if (is_dark) cairo_set_source_rgb(cr, 15.0 / 255.0, 118.0 / 255.0, 110.0 / 255.0);
-                else cairo_set_source_rgb(cr, 0.0, 120.0 / 255.0, 215.0 / 255.0);
-                cairo_fill(cr);
-                cairo_set_source_rgb(cr, 1.0, 1.0, 1.0);
-            } else {
-                cairo_set_source_rgb(
-                    cr,
-                    ((text_rgb >> 16) & 0xFFu) / 255.0,
-                    ((text_rgb >> 8) & 0xFFu) / 255.0,
-                    (text_rgb & 0xFFu) / 255.0);
-            }
-            pango_layout_set_text(pango, samples[i], -1);
-            int tw = 0, th = 0;
-            pango_layout_get_pixel_size(pango, &tw, &th);
-            cairo_move_to(cr, cx + 5.0, ry + std::max(0.0, (cell_h - th) * 0.5));
-            pango_cairo_show_layout(cr, pango);
+    const char* samples[] = {"1. 繁", "2. 體", "3. 简", "4. 体"};
+    const double pad = 6.0;
+    const double cell_w = (card_w - pad * 2.0) * 0.5;
+    const double cell_h = (ch - pad * 2.0) * 0.5;
+    pango_layout_set_font_description(pango, item_font);
+    for (int i = 0; i < 4; ++i) {
+        const double cx = pad + (i % 2) * cell_w;
+        const double ry = cy + pad + (i / 2) * cell_h;
+        if (i == 0) {
+            RoundedRect(cr, cx, ry, cell_w - 2.0, cell_h - 2.0, 4.0);
+            cairo_set_source_rgb(
+                cr,
+                ((rc_colors.sel_bg_rgb >> 16) & 0xFFu) / 255.0,
+                ((rc_colors.sel_bg_rgb >> 8) & 0xFFu) / 255.0,
+                (rc_colors.sel_bg_rgb & 0xFFu) / 255.0);
+            cairo_fill(cr);
+            cairo_set_source_rgb(
+                cr,
+                ((rc_colors.sel_text_rgb >> 16) & 0xFFu) / 255.0,
+                ((rc_colors.sel_text_rgb >> 8) & 0xFFu) / 255.0,
+                (rc_colors.sel_text_rgb & 0xFFu) / 255.0);
+        } else {
+            cairo_set_source_rgb(
+                cr,
+                ((rc_colors.text_rgb >> 16) & 0xFFu) / 255.0,
+                ((rc_colors.text_rgb >> 8) & 0xFFu) / 255.0,
+                (rc_colors.text_rgb & 0xFFu) / 255.0);
         }
-    };
+        pango_layout_set_text(pango, samples[i], -1);
+        int tw = 0, th = 0;
+        pango_layout_get_pixel_size(pango, &tw, &th);
+        cairo_move_to(cr, cx + 5.0, ry + std::max(0.0, (cell_h - th) * 0.5));
+        pango_cairo_show_layout(cr, pango);
+    }
 
-    draw_card(0.0, "淺色主題預覽",
-              st ? st->cfg.ui.light_bg_rgb : zzhuyin::UiConfig::kDefaultLightBgRgb,
-              st ? st->cfg.ui.light_text_rgb : zzhuyin::UiConfig::kDefaultLightTextRgb,
-              false);
-    draw_card(half_w + gap, "深色主題預覽",
-              st ? st->cfg.ui.dark_bg_rgb : zzhuyin::UiConfig::kDefaultDarkBgRgb,
-              st ? st->cfg.ui.dark_text_rgb : zzhuyin::UiConfig::kDefaultDarkTextRgb,
-              true);
-
-    pango_font_description_free(cap_font);
     pango_font_description_free(item_font);
     g_object_unref(pango);
 }
@@ -950,7 +983,7 @@ void ActivateApp(GtkApplication* app, gpointer user_data) {
         gtk_notebook_append_page(notebook, page, gtk_label_new("一般"));
     }
 
-    // Tab 2: Candidate Appearance (候選字)
+    // Tab 1: Appearance (外觀)
     {
         GtkWidget* page = MakePageBox();
 
@@ -982,50 +1015,63 @@ void ActivateApp(GtkApplication* app, gpointer user_data) {
         st->cand_font_dd = GTK_DROP_DOWN(gtk_drop_down_new(G_LIST_MODEL(font_list), nullptr));
         gtk_drop_down_set_enable_search(st->cand_font_dd, TRUE);
         g_signal_connect(st->cand_font_dd, "notify::selected", G_CALLBACK(OnDropDownChanged), st);
-        gtk_box_append(GTK_BOX(page), MakeLabeledRow("候選字字型：", GTK_WIDGET(st->cand_font_dd)));
+        st->cand_font_row = MakeLabeledRow("字型名稱：", GTK_WIDGET(st->cand_font_dd));
+        gtk_box_append(GTK_BOX(page), st->cand_font_row);
+
+        const char* style_items[] = {"Z注音(預設)", "Windows", "Yahoo Key Key", "自訂", nullptr};
+        st->appearance_style_dd = GTK_DROP_DOWN(gtk_drop_down_new_from_strings(style_items));
+        g_signal_connect(st->appearance_style_dd, "notify::selected", G_CALLBACK(OnDropDownChanged), st);
+        gtk_box_append(GTK_BOX(page), MakeLabeledRow("外觀樣式：", GTK_WIDGET(st->appearance_style_dd)));
+
+        const char* theme_items[] = {"跟隨系統 (System)", "淺色主題 (Light)", "深色主題 (Dark)", nullptr};
+        st->theme_mode_dd = GTK_DROP_DOWN(gtk_drop_down_new_from_strings(theme_items));
+        g_signal_connect(st->theme_mode_dd, "notify::selected", G_CALLBACK(OnDropDownChanged), st);
+        st->theme_mode_row = MakeLabeledRow("外觀主題：", GTK_WIDGET(st->theme_mode_dd));
+        gtk_box_append(GTK_BOX(page), st->theme_mode_row);
 
         G_GNUC_BEGIN_IGNORE_DEPRECATIONS
-        st->light_text_color_btn = gtk_color_button_new();
-        st->light_bg_color_btn = gtk_color_button_new();
-        st->dark_text_color_btn = gtk_color_button_new();
-        st->dark_bg_color_btn = gtk_color_button_new();
+        st->custom_text_color_btn = gtk_color_button_new();
+        st->custom_bg_color_btn = gtk_color_button_new();
+        st->custom_sel_bg_color_btn = gtk_color_button_new();
         G_GNUC_END_IGNORE_DEPRECATIONS
+        g_signal_connect(st->custom_text_color_btn, "color-set", G_CALLBACK(OnCandColorChanged), st);
+        g_signal_connect(st->custom_bg_color_btn, "color-set", G_CALLBACK(OnCandColorChanged), st);
+        g_signal_connect(st->custom_sel_bg_color_btn, "color-set", G_CALLBACK(OnCandColorChanged), st);
 
-        g_signal_connect(st->light_text_color_btn, "color-set", G_CALLBACK(OnCandColorChanged), st);
-        g_signal_connect(st->light_bg_color_btn, "color-set", G_CALLBACK(OnCandColorChanged), st);
-        g_signal_connect(st->dark_text_color_btn, "color-set", G_CALLBACK(OnCandColorChanged), st);
-        g_signal_connect(st->dark_bg_color_btn, "color-set", G_CALLBACK(OnCandColorChanged), st);
+        GtkBox* colors_row = GTK_BOX(gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10));
+        gtk_box_append(colors_row, gtk_label_new("文字顏色："));
+        gtk_box_append(colors_row, st->custom_text_color_btn);
+        GtkWidget* bg_lbl = gtk_label_new("背景顏色：");
+        gtk_widget_set_margin_start(bg_lbl, 8);
+        gtk_box_append(colors_row, bg_lbl);
+        gtk_box_append(colors_row, st->custom_bg_color_btn);
+        GtkWidget* sel_lbl = gtk_label_new("選擇顏色：");
+        gtk_widget_set_margin_start(sel_lbl, 8);
+        gtk_box_append(colors_row, sel_lbl);
+        gtk_box_append(colors_row, st->custom_sel_bg_color_btn);
+        st->custom_colors_row = GTK_WIDGET(colors_row);
+        gtk_box_append(GTK_BOX(page), st->custom_colors_row);
 
-        auto make_color_row = [](const char* theme_lbl, GtkWidget* text_btn, GtkWidget* bg_btn) {
-            GtkBox* row = GTK_BOX(gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10));
-            GtkWidget* lbl = gtk_label_new(theme_lbl);
-            gtk_widget_set_size_request(lbl, 90, -1);
-            gtk_label_set_xalign(GTK_LABEL(lbl), 0.0f);
-            gtk_box_append(row, lbl);
-            gtk_box_append(row, gtk_label_new("文字顏色："));
-            gtk_box_append(row, text_btn);
-            GtkWidget* bg_lbl = gtk_label_new("背景顏色：");
-            gtk_widget_set_margin_start(bg_lbl, 12);
-            gtk_box_append(row, bg_lbl);
-            gtk_box_append(row, bg_btn);
-            return GTK_WIDGET(row);
-        };
+        GtkWidget* preview_lbl = gtk_label_new("即時預覽：");
+        gtk_label_set_xalign(GTK_LABEL(preview_lbl), 0.0f);
+        gtk_widget_set_margin_top(preview_lbl, 8);
+        gtk_box_append(GTK_BOX(page), preview_lbl);
 
-        gtk_box_append(GTK_BOX(page), make_color_row("淺色主題：", st->light_text_color_btn, st->light_bg_color_btn));
-        gtk_box_append(GTK_BOX(page), make_color_row("深色主題：", st->dark_text_color_btn, st->dark_bg_color_btn));
-
+        GtkBox* preview_row = GTK_BOX(gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 16));
         st->cand_preview_area = GTK_DRAWING_AREA(gtk_drawing_area_new());
-        gtk_drawing_area_set_content_width(st->cand_preview_area, 500);
-        gtk_drawing_area_set_content_height(st->cand_preview_area, 118);
+        gtk_drawing_area_set_content_width(st->cand_preview_area, 236);
+        gtk_drawing_area_set_content_height(st->cand_preview_area, 96);
         gtk_drawing_area_set_draw_func(st->cand_preview_area, DrawCandidatePreview, st, nullptr);
-        gtk_box_append(GTK_BOX(page), GTK_WIDGET(st->cand_preview_area));
+        gtk_box_append(preview_row, GTK_WIDGET(st->cand_preview_area));
 
-        GtkButton* reset_cand_btn = GTK_BUTTON(gtk_button_new_with_label("還原預設"));
-        gtk_widget_set_halign(GTK_WIDGET(reset_cand_btn), GTK_ALIGN_START);
-        g_signal_connect(reset_cand_btn, "clicked", G_CALLBACK(OnResetCandAppearance), st);
-        gtk_box_append(GTK_BOX(page), GTK_WIDGET(reset_cand_btn));
+        st->reset_custom_btn = gtk_button_new_with_label("恢復預設");
+        gtk_widget_set_valign(st->reset_custom_btn, GTK_ALIGN_CENTER);
+        g_signal_connect(st->reset_custom_btn, "clicked", G_CALLBACK(OnResetCustomAppearance), st);
+        gtk_box_append(preview_row, st->reset_custom_btn);
 
-        gtk_notebook_append_page(notebook, page, gtk_label_new("候選字"));
+        gtk_box_append(GTK_BOX(page), GTK_WIDGET(preview_row));
+
+        gtk_notebook_append_page(notebook, page, gtk_label_new("外觀"));
     }
 
     // Tab 2: Advanced

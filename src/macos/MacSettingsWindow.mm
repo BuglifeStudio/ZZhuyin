@@ -260,10 +260,15 @@ NSString* BopomofoForKey(zzhuyin::KeyboardLayout layout, char ascii) {
 @end
 
 // ============================================================================
-// Live Candidate Appearance Preview View (Light & Dark)
+// Live Candidate Appearance Preview View
 // ============================================================================
 @interface ZZhuyinCandidatePreviewView : NSView
 @property (nonatomic, copy, nullable) NSString* fontFamily;
+@property (nonatomic, assign) BOOL darkTheme;
+@property (nonatomic, assign) zzhuyin::AppearanceStyle appearanceStyle;
+@property (nonatomic, assign) uint32_t customBgRgb;
+@property (nonatomic, assign) uint32_t customTextRgb;
+@property (nonatomic, assign) uint32_t customSelBgRgb;
 @property (nonatomic, assign) uint32_t lightBgRgb;
 @property (nonatomic, assign) uint32_t lightTextRgb;
 @property (nonatomic, assign) uint32_t darkBgRgb;
@@ -293,62 +298,59 @@ NSString* BopomofoForKey(zzhuyin::KeyboardLayout layout, char ascii) {
 - (void)drawRect:(NSRect)dirtyRect {
     (void)dirtyRect;
     NSRect b = self.bounds;
-    const CGFloat gap = 12.0;
-    const CGFloat halfW = std::floor((b.size.width - gap) * 0.5);
-    const CGFloat capH = 18.0;
-    NSFont* capFont = [NSFont systemFontOfSize:11.0 weight:NSFontWeightMedium];
+    const CGFloat cardW = std::min<CGFloat>(b.size.width, 230.0);
     NSFont* itemFont = [self previewFont];
 
-    auto drawCard = [&](CGFloat x, NSString* caption, uint32_t bgRgb, uint32_t textRgb, BOOL isDarkCard) {
-        NSDictionary* capAttrs = @{
-            NSFontAttributeName: capFont,
-            NSForegroundColorAttributeName: [NSColor secondaryLabelColor],
-        };
-        [caption drawAtPoint:NSMakePoint(x, 0.0) withAttributes:capAttrs];
+    zzhuyin::UiConfig ui{};
+    ui.light_bg_rgb = _lightBgRgb;
+    ui.light_text_rgb = _lightTextRgb;
+    ui.dark_bg_rgb = _darkBgRgb;
+    ui.dark_text_rgb = _darkTextRgb;
+    ui.appearance_style = _appearanceStyle;
+    ui.custom_bg_rgb = _customBgRgb;
+    ui.custom_text_rgb = _customTextRgb;
+    ui.custom_sel_bg_rgb = _customSelBgRgb;
+    const auto rcColors = zzhuyin::ResolveCandidateColors(ui, _darkTheme != NO);
 
-        NSRect card = NSMakeRect(x, capH + 2.0, halfW, b.size.height - capH - 4.0);
-        NSBezierPath* path = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(card, 0.5, 0.5)
-                                                             xRadius:6.0
-                                                             yRadius:6.0];
-        [ColorFromRgbHex(bgRgb) setFill];
-        [path fill];
-        [(isDarkCard ? Rgba(74, 74, 74) : Rgba(200, 200, 200)) setStroke];
-        path.lineWidth = 1.0;
-        [path stroke];
+    NSRect card = NSMakeRect(0.0, 2.0, cardW, b.size.height - 4.0);
+    NSBezierPath* path = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(card, 0.5, 0.5)
+                                                         xRadius:6.0
+                                                         yRadius:6.0];
+    [ColorFromRgbHex(rcColors.bg_rgb) setFill];
+    [path fill];
+    [ColorFromRgbHex(rcColors.border_rgb) setStroke];
+    path.lineWidth = 1.0;
+    [path stroke];
 
-        NSArray<NSString*>* samples = @[@"1. 注", @"2. 音", @"3. 简", @"4. 体"];
-        const CGFloat pad = 6.0;
-        const CGFloat cellW = (card.size.width - pad * 2.0) * 0.5;
-        const CGFloat cellH = (card.size.height - pad * 2.0) * 0.5;
-        for (NSUInteger i = 0; i < samples.count; ++i) {
-            const CGFloat col = static_cast<CGFloat>(i % 2);
-            const CGFloat row = static_cast<CGFloat>(i / 2);
-            NSRect cell = NSMakeRect(
-                card.origin.x + pad + col * cellW,
-                card.origin.y + pad + row * cellH,
-                cellW - 2.0,
-                cellH - 2.0);
-            NSColor* fg = ColorFromRgbHex(textRgb);
-            if (i == 0) {
-                NSBezierPath* sel = [NSBezierPath bezierPathWithRoundedRect:cell xRadius:4.0 yRadius:4.0];
-                [(isDarkCard ? Rgba(15, 118, 110) : Rgba(0, 120, 215)) setFill];
-                [sel fill];
-                fg = [NSColor whiteColor];
-            }
-            NSDictionary* attrs = @{
-                NSFontAttributeName: itemFont,
-                NSForegroundColorAttributeName: fg,
-            };
-            NSSize sz = [samples[i] sizeWithAttributes:attrs];
-            [samples[i] drawAtPoint:NSMakePoint(
-                cell.origin.x + 5.0,
-                cell.origin.y + std::floor((cell.size.height - sz.height) * 0.5))
-                     withAttributes:attrs];
+    NSArray<NSString*>* samples = @[@"1. 繁", @"2. 體", @"3. 简", @"4. 体"];
+    const CGFloat pad = 6.0;
+    const CGFloat cellW = (card.size.width - pad * 2.0) * 0.5;
+    const CGFloat cellH = (card.size.height - pad * 2.0) * 0.5;
+    for (NSUInteger i = 0; i < samples.count; ++i) {
+        const CGFloat col = static_cast<CGFloat>(i % 2);
+        const CGFloat row = static_cast<CGFloat>(i / 2);
+        NSRect cell = NSMakeRect(
+            card.origin.x + pad + col * cellW,
+            card.origin.y + pad + row * cellH,
+            cellW - 2.0,
+            cellH - 2.0);
+        NSColor* fg = ColorFromRgbHex(rcColors.text_rgb);
+        if (i == 0) {
+            NSBezierPath* sel = [NSBezierPath bezierPathWithRoundedRect:cell xRadius:4.0 yRadius:4.0];
+            [ColorFromRgbHex(rcColors.sel_bg_rgb) setFill];
+            [sel fill];
+            fg = ColorFromRgbHex(rcColors.sel_text_rgb);
         }
-    };
-
-    drawCard(0.0, @"淺色主題預覽", _lightBgRgb, _lightTextRgb, NO);
-    drawCard(halfW + gap, @"深色主題預覽", _darkBgRgb, _darkTextRgb, YES);
+        NSDictionary* attrs = @{
+            NSFontAttributeName: itemFont,
+            NSForegroundColorAttributeName: fg,
+        };
+        NSSize sz = [samples[i] sizeWithAttributes:attrs];
+        [samples[i] drawAtPoint:NSMakePoint(
+            cell.origin.x + 5.0,
+            cell.origin.y + std::floor((cell.size.height - sz.height) * 0.5))
+                 withAttributes:attrs];
+    }
 }
 
 @end
@@ -363,7 +365,6 @@ NSString* BopomofoForKey(zzhuyin::KeyboardLayout layout, char ascii) {
     // General tab controls
     NSPopUpButton* _cmbFontSize;
     NSPopUpButton* _cmbOrientation;
-    NSPopUpButton* _cmbTheme;
     NSButton* _chkAssociate;
     NSTextField* _lblAssocPageKey;
     NSPopUpButton* _cmbAssocPageKey;
@@ -371,13 +372,22 @@ NSString* BopomofoForKey(zzhuyin::KeyboardLayout layout, char ascii) {
     NSButton* _radTraditional;
     NSButton* _radSimplified;
 
-    // Candidate appearance tab controls
+    // Appearance tab controls
+    NSPopUpButton* _cmbAppearanceStyle;
+    NSTextField* _lblTheme;
+    NSPopUpButton* _cmbTheme;
+    NSTextField* _lblFontSection;
+    NSTextField* _lblCandFont;
     NSPopUpButton* _cmbCandFont;
     std::vector<std::string> _candFontValues;
-    NSColorWell* _cwLightText;
-    NSColorWell* _cwLightBg;
-    NSColorWell* _cwDarkText;
-    NSColorWell* _cwDarkBg;
+    NSTextField* _lblColorSection;
+    NSTextField* _lblCustomText;
+    NSColorWell* _cwCustomText;
+    NSTextField* _lblCustomBg;
+    NSColorWell* _cwCustomBg;
+    NSTextField* _lblCustomSelBg;
+    NSColorWell* _cwCustomSelBg;
+    NSButton* _btnResetCustom;
     ZZhuyinCandidatePreviewView* _candPreview;
 
     // Advanced tab controls
@@ -445,10 +455,10 @@ NSString* BopomofoForKey(zzhuyin::KeyboardLayout layout, char ascii) {
     tabGeneral.view = [self buildGeneralTabWithSize:NSMakeSize(w - 48, h - 110)];
     [tabView addTabViewItem:tabGeneral];
 
-    NSTabViewItem* tabCandidate = [[NSTabViewItem alloc] initWithIdentifier:@"candidate"];
-    tabCandidate.label = @"候選字";
-    tabCandidate.view = [self buildCandidateTabWithSize:NSMakeSize(w - 48, h - 110)];
-    [tabView addTabViewItem:tabCandidate];
+    NSTabViewItem* tabAppearance = [[NSTabViewItem alloc] initWithIdentifier:@"appearance"];
+    tabAppearance.label = @"外觀";
+    tabAppearance.view = [self buildAppearanceTabWithSize:NSMakeSize(w - 48, h - 110)];
+    [tabView addTabViewItem:tabAppearance];
 
     NSTabViewItem* tabAdvanced = [[NSTabViewItem alloc] initWithIdentifier:@"advanced"];
     tabAdvanced.label = @"進階";
@@ -509,14 +519,6 @@ NSString* BopomofoForKey(zzhuyin::KeyboardLayout layout, char ascii) {
     _cmbOrientation = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(168, y - 2, 180, 26) pullsDown:NO];
     [_cmbOrientation addItemsWithTitles:@[@"橫排", @"直排"]];
     [v addSubview:_cmbOrientation];
-    y -= 38;
-
-    [v addSubview:MakeLabel(@"外觀主題：", NSMakeRect(20, y, 140, 22))];
-    _cmbTheme = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(168, y - 2, 180, 26) pullsDown:NO];
-    [_cmbTheme addItemsWithTitles:@[@"跟隨系統 (System)", @"淺色 (Light)", @"深色 (Dark)"]];
-    _cmbTheme.target = self;
-    _cmbTheme.action = @selector(onThemeSelectionChanged:);
-    [v addSubview:_cmbTheme];
     y -= 42;
 
     _chkAssociate = [NSButton checkboxWithTitle:@"提示相關字詞（使用 Shift + 1~9 選詞）"
@@ -563,12 +565,17 @@ NSString* BopomofoForKey(zzhuyin::KeyboardLayout layout, char ascii) {
     return v;
 }
 
-- (NSView*)buildCandidateTabWithSize:(NSSize)sz {
+- (NSView*)buildAppearanceTabWithSize:(NSSize)sz {
     NSView* v = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, sz.width, sz.height)];
     CGFloat y = sz.height - 38;
 
-    [v addSubview:MakeLabel(@"候選字字型：", NSMakeRect(20, y, 100, 22), YES)];
-    _cmbCandFont = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(126, y - 2, 240, 26) pullsDown:NO];
+    _lblFontSection = MakeLabel(@"字型設定：", NSMakeRect(20, y, 100, 22), YES);
+    [v addSubview:_lblFontSection];
+    y -= 28;
+
+    _lblCandFont = MakeLabel(@"字型名稱：", NSMakeRect(32, y, 88, 22));
+    [v addSubview:_lblCandFont];
+    _cmbCandFont = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(130, y - 2, 240, 26) pullsDown:NO];
     _candFontValues.clear();
     _candFontValues.emplace_back("");
     [_cmbCandFont addItemWithTitle:@"系統預設"];
@@ -585,45 +592,59 @@ NSString* BopomofoForKey(zzhuyin::KeyboardLayout layout, char ascii) {
     _cmbCandFont.target = self;
     _cmbCandFont.action = @selector(onCandidateAppearanceChanged:);
     [v addSubview:_cmbCandFont];
-    y -= 44;
+    y -= 38;
 
-    [v addSubview:MakeLabel(@"淺色主題：", NSMakeRect(20, y, 80, 22), YES)];
-    [v addSubview:MakeLabel(@"文字顏色", NSMakeRect(108, y, 60, 22))];
-    _cwLightText = [[NSColorWell alloc] initWithFrame:NSMakeRect(172, y - 2, 52, 24)];
-    _cwLightText.target = self;
-    _cwLightText.action = @selector(onCandidateAppearanceChanged:);
-    [v addSubview:_cwLightText];
-
-    [v addSubview:MakeLabel(@"背景顏色", NSMakeRect(256, y, 60, 22))];
-    _cwLightBg = [[NSColorWell alloc] initWithFrame:NSMakeRect(320, y - 2, 52, 24)];
-    _cwLightBg.target = self;
-    _cwLightBg.action = @selector(onCandidateAppearanceChanged:);
-    [v addSubview:_cwLightBg];
+    [v addSubview:MakeLabel(@"外觀樣式：", NSMakeRect(20, y, 100, 22), YES)];
+    _cmbAppearanceStyle = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(130, y - 2, 200, 26) pullsDown:NO];
+    [_cmbAppearanceStyle addItemsWithTitles:@[@"Z注音(預設)", @"Windows", @"Yahoo Key Key", @"自訂"]];
+    _cmbAppearanceStyle.target = self;
+    _cmbAppearanceStyle.action = @selector(onAppearanceStyleChanged:);
+    [v addSubview:_cmbAppearanceStyle];
     y -= 36;
 
-    [v addSubview:MakeLabel(@"深色主題：", NSMakeRect(20, y, 80, 22), YES)];
-    [v addSubview:MakeLabel(@"文字顏色", NSMakeRect(108, y, 60, 22))];
-    _cwDarkText = [[NSColorWell alloc] initWithFrame:NSMakeRect(172, y - 2, 52, 24)];
-    _cwDarkText.target = self;
-    _cwDarkText.action = @selector(onCandidateAppearanceChanged:);
-    [v addSubview:_cwDarkText];
+    _lblTheme = MakeLabel(@"外觀主題：", NSMakeRect(20, y, 100, 22));
+    [v addSubview:_lblTheme];
+    _cmbTheme = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(130, y - 2, 200, 26) pullsDown:NO];
+    [_cmbTheme addItemsWithTitles:@[@"跟隨系統 (System)", @"淺色 (Light)", @"深色 (Dark)"]];
+    _cmbTheme.target = self;
+    _cmbTheme.action = @selector(onThemeSelectionChanged:);
+    [v addSubview:_cmbTheme];
+    y -= 36;
 
-    [v addSubview:MakeLabel(@"背景顏色", NSMakeRect(256, y, 60, 22))];
-    _cwDarkBg = [[NSColorWell alloc] initWithFrame:NSMakeRect(320, y - 2, 52, 24)];
-    _cwDarkBg.target = self;
-    _cwDarkBg.action = @selector(onCandidateAppearanceChanged:);
-    [v addSubview:_cwDarkBg];
-    y -= 130;
+    _lblColorSection = MakeLabel(@"顏色設定：", NSMakeRect(20, y, 100, 22), YES);
+    [v addSubview:_lblColorSection];
+    y -= 30;
 
-    _candPreview = [[ZZhuyinCandidatePreviewView alloc] initWithFrame:NSMakeRect(20, y, sz.width - 40, 114)];
+    _lblCustomText = MakeLabel(@"文字顏色：", NSMakeRect(32, y, 70, 22));
+    [v addSubview:_lblCustomText];
+    _cwCustomText = [[NSColorWell alloc] initWithFrame:NSMakeRect(106, y - 2, 52, 24)];
+    _cwCustomText.target = self;
+    _cwCustomText.action = @selector(onCandidateAppearanceChanged:);
+    [v addSubview:_cwCustomText];
+
+    _lblCustomBg = MakeLabel(@"背景顏色：", NSMakeRect(184, y, 70, 22));
+    [v addSubview:_lblCustomBg];
+    _cwCustomBg = [[NSColorWell alloc] initWithFrame:NSMakeRect(258, y - 2, 52, 24)];
+    _cwCustomBg.target = self;
+    _cwCustomBg.action = @selector(onCandidateAppearanceChanged:);
+    [v addSubview:_cwCustomBg];
+
+    _lblCustomSelBg = MakeLabel(@"選擇顏色：", NSMakeRect(336, y, 70, 22));
+    [v addSubview:_lblCustomSelBg];
+    _cwCustomSelBg = [[NSColorWell alloc] initWithFrame:NSMakeRect(410, y - 2, 52, 24)];
+    _cwCustomSelBg.target = self;
+    _cwCustomSelBg.action = @selector(onCandidateAppearanceChanged:);
+    [v addSubview:_cwCustomSelBg];
+
+    [v addSubview:MakeLabel(@"即時預覽：", NSMakeRect(20, 114, 100, 22), YES)];
+    _candPreview = [[ZZhuyinCandidatePreviewView alloc] initWithFrame:NSMakeRect(20, 12, 236, 96)];
     [v addSubview:_candPreview];
-    y -= 42;
 
-    NSButton* btnResetCand = [NSButton buttonWithTitle:@"還原預設"
-                                                target:self
-                                                action:@selector(onResetCandidateAppearanceClicked:)];
-    btnResetCand.frame = NSMakeRect(20, std::max<CGFloat>(12.0, y), 116, 28);
-    [v addSubview:btnResetCand];
+    _btnResetCustom = [NSButton buttonWithTitle:@"恢復預設"
+                                         target:self
+                                         action:@selector(onResetCustomAppearanceClicked:)];
+    _btnResetCustom.frame = NSMakeRect(272, 46, 116, 28);
+    [v addSubview:_btnResetCustom];
 
     return v;
 }
@@ -768,20 +789,11 @@ NSString* BopomofoForKey(zzhuyin::KeyboardLayout layout, char ascii) {
 }
 
 - (void)applyThemeModeToWindow:(zzhuyin::ThemeMode)mode {
-    switch (mode) {
-        case zzhuyin::ThemeMode::Light:
-            self.window.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
-            break;
-        case zzhuyin::ThemeMode::Dark:
-            self.window.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
-            break;
-        case zzhuyin::ThemeMode::System:
-        default:
-            self.window.appearance = nil; // Follow macOS system Light/Dark theme
-            break;
-    }
-    _kbdPreview.darkTheme = zzhuyin::macos::MacConfigStore::ResolveEffectiveDarkTheme(mode) ? YES : NO;
+    self.window.appearance = nil; // Always follow macOS system Light/Dark theme
+    _kbdPreview.darkTheme = zzhuyin::macos::MacConfigStore::ResolveEffectiveDarkTheme(zzhuyin::ThemeMode::System) ? YES : NO;
     [_kbdPreview setNeedsDisplay:YES];
+    _candPreview.darkTheme = zzhuyin::macos::MacConfigStore::ResolveEffectiveDarkTheme(mode) ? YES : NO;
+    [_candPreview setNeedsDisplay:YES];
 }
 
 - (void)syncCandidatePreview {
@@ -789,6 +801,14 @@ NSString* BopomofoForKey(zzhuyin::KeyboardLayout layout, char ascii) {
     _candPreview.fontFamily = _cfg.ui.font_family.empty()
         ? nil
         : [NSString stringWithUTF8String:_cfg.ui.font_family.c_str()];
+    const zzhuyin::ThemeMode mode = _cmbTheme
+        ? static_cast<zzhuyin::ThemeMode>(std::clamp<NSInteger>(_cmbTheme.indexOfSelectedItem, 0, 2))
+        : _cfg.ui.theme_mode;
+    _candPreview.darkTheme = zzhuyin::macos::MacConfigStore::ResolveEffectiveDarkTheme(mode) ? YES : NO;
+    _candPreview.appearanceStyle = _cfg.ui.appearance_style;
+    _candPreview.customBgRgb = _cfg.ui.custom_bg_rgb;
+    _candPreview.customTextRgb = _cfg.ui.custom_text_rgb;
+    _candPreview.customSelBgRgb = _cfg.ui.custom_sel_bg_rgb;
     _candPreview.lightBgRgb = _cfg.ui.light_bg_rgb;
     _candPreview.lightTextRgb = _cfg.ui.light_text_rgb;
     _candPreview.darkBgRgb = _cfg.ui.dark_bg_rgb;
@@ -819,14 +839,16 @@ NSString* BopomofoForKey(zzhuyin::KeyboardLayout layout, char ascii) {
         }
     }
     [_cmbCandFont selectItemAtIndex:candFontIdx];
-    _cwLightText.color = ColorFromRgbHex(_cfg.ui.light_text_rgb);
-    _cwLightBg.color = ColorFromRgbHex(_cfg.ui.light_bg_rgb);
-    _cwDarkText.color = ColorFromRgbHex(_cfg.ui.dark_text_rgb);
-    _cwDarkBg.color = ColorFromRgbHex(_cfg.ui.dark_bg_rgb);
+    _cwCustomText.color = ColorFromRgbHex(_cfg.ui.custom_text_rgb);
+    _cwCustomBg.color = ColorFromRgbHex(_cfg.ui.custom_bg_rgb);
+    _cwCustomSelBg.color = ColorFromRgbHex(_cfg.ui.custom_sel_bg_rgb);
     [self syncCandidatePreview];
     [_cmbOrientation selectItemAtIndex:(_cfg.engine.orientation == zzhuyin::CandidateOrientation::Vertical) ? 1 : 0];
+    const NSInteger styleIdx = std::clamp<NSInteger>(static_cast<NSInteger>(_cfg.ui.appearance_style), 0, 3);
+    [_cmbAppearanceStyle selectItemAtIndex:styleIdx];
     const NSInteger themeIdx = std::clamp<NSInteger>(static_cast<NSInteger>(_cfg.ui.theme_mode), 0, 2);
     [_cmbTheme selectItemAtIndex:themeIdx];
+    [self syncAppearanceControlsVisibility];
     _chkAssociate.state = _cfg.engine.prompt_associate_phrase ? NSControlStateValueOn : NSControlStateValueOff;
     const NSInteger assocKeyIdx = std::clamp<NSInteger>(static_cast<NSInteger>(_cfg.engine.associate_page_key), 0, 2);
     [_cmbAssocPageKey selectItemAtIndex:assocKeyIdx];
@@ -867,13 +889,14 @@ NSString* BopomofoForKey(zzhuyin::KeyboardLayout layout, char ascii) {
     } else {
         _cfg.ui.font_family.clear();
     }
-    _cfg.ui.light_text_rgb = RgbHexFromColor(_cwLightText.color, zzhuyin::UiConfig::kDefaultLightTextRgb);
-    _cfg.ui.light_bg_rgb   = RgbHexFromColor(_cwLightBg.color, zzhuyin::UiConfig::kDefaultLightBgRgb);
-    _cfg.ui.dark_text_rgb  = RgbHexFromColor(_cwDarkText.color, zzhuyin::UiConfig::kDefaultDarkTextRgb);
-    _cfg.ui.dark_bg_rgb    = RgbHexFromColor(_cwDarkBg.color, zzhuyin::UiConfig::kDefaultDarkBgRgb);
+    _cfg.ui.custom_text_rgb   = RgbHexFromColor(_cwCustomText.color, zzhuyin::UiConfig::kDefaultCustomTextRgb);
+    _cfg.ui.custom_bg_rgb     = RgbHexFromColor(_cwCustomBg.color, zzhuyin::UiConfig::kDefaultCustomBgRgb);
+    _cfg.ui.custom_sel_bg_rgb = RgbHexFromColor(_cwCustomSelBg.color, zzhuyin::UiConfig::kDefaultCustomSelBgRgb);
     _cfg.engine.orientation = (_cmbOrientation.indexOfSelectedItem == 1)
         ? zzhuyin::CandidateOrientation::Vertical
         : zzhuyin::CandidateOrientation::Horizontal;
+    const NSInteger styleIdx = std::clamp<NSInteger>(_cmbAppearanceStyle.indexOfSelectedItem, 0, 3);
+    _cfg.ui.appearance_style = static_cast<zzhuyin::AppearanceStyle>(styleIdx);
     const NSInteger themeIdx = std::clamp<NSInteger>(_cmbTheme.indexOfSelectedItem, 0, 2);
     _cfg.ui.theme_mode = static_cast<zzhuyin::ThemeMode>(themeIdx);
     _cfg.ui.dark_theme = (_cfg.ui.theme_mode == zzhuyin::ThemeMode::Dark);
@@ -912,8 +935,39 @@ NSString* BopomofoForKey(zzhuyin::KeyboardLayout layout, char ascii) {
     _cmbAssocPageKey.hidden = hide;
 }
 
+- (void)syncAppearanceControlsVisibility {
+    const NSInteger styleIdx = std::clamp<NSInteger>(_cmbAppearanceStyle.indexOfSelectedItem, 0, 3);
+    const auto style = static_cast<zzhuyin::AppearanceStyle>(styleIdx);
+    const BOOL showTheme = (style == zzhuyin::AppearanceStyle::ZZhuyin || style == zzhuyin::AppearanceStyle::YahooKeyKey);
+    const BOOL showCustom = (style == zzhuyin::AppearanceStyle::Custom);
+    _lblTheme.hidden = !showTheme;
+    _cmbTheme.hidden = !showTheme;
+    _lblFontSection.hidden = NO;
+    _lblCandFont.hidden = NO;
+    _cmbCandFont.hidden = NO;
+    _lblColorSection.hidden = !showCustom;
+    _lblCustomText.hidden = !showCustom;
+    _cwCustomText.hidden = !showCustom;
+    _lblCustomBg.hidden = !showCustom;
+    _cwCustomBg.hidden = !showCustom;
+    _lblCustomSelBg.hidden = !showCustom;
+    _cwCustomSelBg.hidden = !showCustom;
+    _btnResetCustom.hidden = !showCustom;
+}
+
+- (void)onAppearanceStyleChanged:(id)sender {
+    (void)sender;
+    const NSInteger styleIdx = std::clamp<NSInteger>(_cmbAppearanceStyle.indexOfSelectedItem, 0, 3);
+    _cfg.ui.appearance_style = static_cast<zzhuyin::AppearanceStyle>(styleIdx);
+    [self syncAppearanceControlsVisibility];
+    [self syncCandidatePreview];
+}
+
 - (void)onThemeSelectionChanged:(id)sender {
     (void)sender;
+    const NSInteger styleIdx = std::clamp<NSInteger>(_cmbAppearanceStyle.indexOfSelectedItem, 0, 3);
+    _cfg.ui.appearance_style = static_cast<zzhuyin::AppearanceStyle>(styleIdx);
+    _cfg.ui.custom_bg_rgb = RgbHexFromColor(_cwCustomBg.color, zzhuyin::UiConfig::kDefaultCustomBgRgb);
     const NSInteger themeIdx = std::clamp<NSInteger>(_cmbTheme.indexOfSelectedItem, 0, 2);
     [self applyThemeModeToWindow:static_cast<zzhuyin::ThemeMode>(themeIdx)];
 }
@@ -943,21 +997,19 @@ NSString* BopomofoForKey(zzhuyin::KeyboardLayout layout, char ascii) {
     } else {
         _cfg.ui.font_family.clear();
     }
-    _cfg.ui.light_text_rgb = RgbHexFromColor(_cwLightText.color, zzhuyin::UiConfig::kDefaultLightTextRgb);
-    _cfg.ui.light_bg_rgb   = RgbHexFromColor(_cwLightBg.color, zzhuyin::UiConfig::kDefaultLightBgRgb);
-    _cfg.ui.dark_text_rgb  = RgbHexFromColor(_cwDarkText.color, zzhuyin::UiConfig::kDefaultDarkTextRgb);
-    _cfg.ui.dark_bg_rgb    = RgbHexFromColor(_cwDarkBg.color, zzhuyin::UiConfig::kDefaultDarkBgRgb);
+    _cfg.ui.custom_text_rgb   = RgbHexFromColor(_cwCustomText.color, zzhuyin::UiConfig::kDefaultCustomTextRgb);
+    _cfg.ui.custom_bg_rgb     = RgbHexFromColor(_cwCustomBg.color, zzhuyin::UiConfig::kDefaultCustomBgRgb);
+    _cfg.ui.custom_sel_bg_rgb = RgbHexFromColor(_cwCustomSelBg.color, zzhuyin::UiConfig::kDefaultCustomSelBgRgb);
     [self syncCandidatePreview];
 }
 
-- (void)onResetCandidateAppearanceClicked:(id)sender {
+- (void)onResetCustomAppearanceClicked:(id)sender {
     (void)sender;
     _cfg.ui.ResetCandidateAppearance();
     [_cmbCandFont selectItemAtIndex:0];
-    _cwLightText.color = ColorFromRgbHex(_cfg.ui.light_text_rgb);
-    _cwLightBg.color = ColorFromRgbHex(_cfg.ui.light_bg_rgb);
-    _cwDarkText.color = ColorFromRgbHex(_cfg.ui.dark_text_rgb);
-    _cwDarkBg.color = ColorFromRgbHex(_cfg.ui.dark_bg_rgb);
+    _cwCustomText.color = ColorFromRgbHex(_cfg.ui.custom_text_rgb);
+    _cwCustomBg.color = ColorFromRgbHex(_cfg.ui.custom_bg_rgb);
+    _cwCustomSelBg.color = ColorFromRgbHex(_cfg.ui.custom_sel_bg_rgb);
     [self syncCandidatePreview];
 }
 

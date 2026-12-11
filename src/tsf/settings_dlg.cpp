@@ -10,7 +10,7 @@
 #include <commdlg.h>
 
 #ifndef ZZHUYIN_VERSION_STRING
-#define ZZHUYIN_VERSION_STRING "0.3.9"
+#define ZZHUYIN_VERSION_STRING "1.0.0"
 #endif
 #define ZZHUYIN_WIDEN_IMPL(x) L##x
 #define ZZHUYIN_WIDEN(x) ZZHUYIN_WIDEN_IMPL(x)
@@ -82,14 +82,14 @@ enum ControlId : int {
     // About (關於) tab
     kIdBtnCheckUpdate = 701,
 
-    // Candidate appearance (候選字) tab
+    // Appearance (外觀) tab
     kIdCmbCandFont = 801,
-    kIdBtnLightText = 802,
-    kIdBtnLightBg = 803,
-    kIdBtnDarkText = 804,
-    kIdBtnDarkBg = 805,
-    kIdBtnResetCand = 806,
     kIdCandPreview = 807,
+    kIdCmbAppearanceStyle = 901,
+    kIdBtnCustomBg = 902,
+    kIdBtnCustomText = 903,
+    kIdBtnCustomSelBg = 904,
+    kIdBtnResetCustom = 905,
 };
 
 constexpr UINT kMsgUpdateCheckDone = WM_APP + 1;
@@ -225,7 +225,6 @@ struct SettingsApp {
     HWND cmb_default_mode = nullptr;
     HWND cmb_font_size = nullptr;
     HWND cmb_orientation = nullptr;
-    HWND cmb_theme = nullptr;
     HWND chk_associate = nullptr;
     HWND lbl_assoc_page_key = nullptr;
     HWND cmb_assoc_page_key = nullptr;
@@ -233,6 +232,27 @@ struct SettingsApp {
     HWND rad_traditional = nullptr;
     HWND rad_simplified = nullptr;
     HWND btn_charset = nullptr;
+
+    std::vector<HWND> tab_appearance_ctrls;
+    HWND cmb_appearance_style = nullptr;
+    HWND lbl_theme = nullptr;
+    HWND cmb_theme = nullptr;
+    HWND lbl_font_section = nullptr;
+    HWND sep_font_section = nullptr;
+    HWND lbl_cand_font = nullptr;
+    HWND cmb_cand_font = nullptr;
+    std::vector<std::string> cand_font_values;
+    HWND lbl_color_section = nullptr;
+    HWND sep_color_section = nullptr;
+    HWND lbl_custom_text = nullptr;
+    HWND btn_custom_text = nullptr;
+    HWND lbl_custom_bg = nullptr;
+    HWND btn_custom_bg = nullptr;
+    HWND lbl_custom_sel_bg = nullptr;
+    HWND btn_custom_sel_bg = nullptr;
+    HWND btn_reset_custom = nullptr;
+    HWND cand_preview = nullptr;
+    COLORREF custom_colors[16] = {};
 
     std::vector<HWND> tab1_ctrls;
     HWND btn_reset = nullptr;
@@ -254,17 +274,6 @@ struct SettingsApp {
     HWND btn_check_update = nullptr;
     HWND lbl_update_status = nullptr;
     bool checking_update = false;
-
-    std::vector<HWND> tab_cand_ctrls;
-    HWND cmb_cand_font = nullptr;
-    std::vector<std::string> cand_font_values;
-    HWND btn_light_text = nullptr;
-    HWND btn_light_bg = nullptr;
-    HWND btn_dark_text = nullptr;
-    HWND btn_dark_bg = nullptr;
-    HWND btn_reset_cand = nullptr;
-    HWND cand_preview = nullptr;
-    COLORREF custom_colors[16] = {};
 
     int S(int px) const { return MulDiv(px, static_cast<int>(dpi), 96); }
 };
@@ -340,16 +349,21 @@ std::wstring LookupKeycapGlyph(zzhuyin::KeyboardLayout layout, char ascii_key) {
     return std::wstring(1, static_cast<wchar_t>(ch));
 }
 
+inline bool IsSettingsWindowDark() {
+    static const zzhuyin::UiConfig kSysUi{};
+    return ConfigStore::ResolveDarkTheme(kSysUi);
+}
+
 void RebuildThemeBrushes(SettingsApp& app) {
     if (app.win_brush) { DeleteObject(app.win_brush); app.win_brush = nullptr; }
     if (app.page_brush) { DeleteObject(app.page_brush); app.page_brush = nullptr; }
-    const ThemeColors tc = GetThemeColors(app.cfg.ui.dark_theme);
+    const ThemeColors tc = GetThemeColors(IsSettingsWindowDark());
     app.win_brush = CreateSolidBrush(tc.win_bg);
     app.page_brush = CreateSolidBrush(tc.page_bg);
 }
 
 void ApplyThemeToMainWindow(SettingsApp& app) {
-    const bool dark = app.cfg.ui.dark_theme;
+    const bool dark = IsSettingsWindowDark();
     const ThemeColors tc = GetThemeColors(dark);
     RebuildThemeBrushes(app);
 
@@ -360,10 +374,10 @@ void ApplyThemeToMainWindow(SettingsApp& app) {
     const wchar_t* cmb_theme = dark ? L"DarkMode_CFD" : L"Explorer";
 
     for (HWND h : {app.btn_ok, app.btn_cancel, app.btn_apply, app.btn_charset, app.btn_reset, app.btn_export, app.btn_import, app.btn_check_update,
-                   app.btn_light_text, app.btn_light_bg, app.btn_dark_text, app.btn_dark_bg, app.btn_reset_cand}) {
+                   app.btn_custom_text, app.btn_custom_bg, app.btn_custom_sel_bg, app.btn_reset_custom}) {
         ApplyUxTheme(h, btn_theme);
     }
-    for (HWND h : {app.cmb_default_mode, app.cmb_font_size, app.cmb_orientation, app.cmb_theme, app.cmb_layout, app.cmb_cand_font, app.cmb_assoc_page_key}) {
+    for (HWND h : {app.cmb_default_mode, app.cmb_font_size, app.cmb_orientation, app.cmb_appearance_style, app.cmb_theme, app.cmb_layout, app.cmb_cand_font, app.cmb_assoc_page_key}) {
         ApplyUxTheme(h, cmb_theme);
     }
 
@@ -381,6 +395,7 @@ void ApplyThemeToMainWindow(SettingsApp& app) {
     }
 
     RedrawWindow(app.hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+    if (app.cand_preview) InvalidateRect(app.cand_preview, nullptr, TRUE);
 }
 
 // Custom-painted TabControl subclass so both Light & Dark mode tab body & borders are seamless
@@ -396,7 +411,7 @@ LRESULT CALLBACK TabSubclassProc(
 
         RECT rc{};
         GetClientRect(hwnd, &rc);
-        const ThemeColors tc = GetThemeColors(app->cfg.ui.dark_theme);
+        const ThemeColors tc = GetThemeColors(IsSettingsWindowDark());
 
         // Fill top strip with outer window bg
         FillRect(hdc, &rc, app->win_brush);
@@ -476,7 +491,7 @@ LRESULT CALLBACK KeyboardPreviewProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
         GetClientRect(hwnd, &rc);
         auto* app = reinterpret_cast<SettingsApp*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
         const auto layout = app ? app->cfg.engine.layout : zzhuyin::KeyboardLayout::Standard;
-        const bool dark   = app ? app->cfg.ui.dark_theme : false;
+        const bool dark   = IsSettingsWindowDark();
         const ThemeColors tc = GetThemeColors(dark);
 
         HBRUSH bg = CreateSolidBrush(tc.page_bg);
@@ -682,11 +697,10 @@ void PopulateCandFontCombo(SettingsApp& app) {
 }
 
 void UpdateCandColorButtons(SettingsApp& app) {
-    if (app.btn_light_text) SetWindowTextW(app.btn_light_text, FormatHexColorLabel(app.cfg.ui.light_text_rgb).c_str());
-    if (app.btn_light_bg)   SetWindowTextW(app.btn_light_bg, FormatHexColorLabel(app.cfg.ui.light_bg_rgb).c_str());
-    if (app.btn_dark_text)  SetWindowTextW(app.btn_dark_text, FormatHexColorLabel(app.cfg.ui.dark_text_rgb).c_str());
-    if (app.btn_dark_bg)    SetWindowTextW(app.btn_dark_bg, FormatHexColorLabel(app.cfg.ui.dark_bg_rgb).c_str());
-    if (app.cand_preview)   InvalidateRect(app.cand_preview, nullptr, TRUE);
+    if (app.btn_custom_text)   SetWindowTextW(app.btn_custom_text, FormatHexColorLabel(app.cfg.ui.custom_text_rgb).c_str());
+    if (app.btn_custom_bg)     SetWindowTextW(app.btn_custom_bg, FormatHexColorLabel(app.cfg.ui.custom_bg_rgb).c_str());
+    if (app.btn_custom_sel_bg) SetWindowTextW(app.btn_custom_sel_bg, FormatHexColorLabel(app.cfg.ui.custom_sel_bg_rgb).c_str());
+    if (app.cand_preview)      InvalidateRect(app.cand_preview, nullptr, TRUE);
 }
 
 bool PickColorDialog(SettingsApp& app, uint32_t& in_out_rgb) {
@@ -711,15 +725,15 @@ LRESULT CALLBACK CandPreviewProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
         GetClientRect(hwnd, &rc);
 
         auto* app = reinterpret_cast<SettingsApp*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
-        const bool dark_ui = app ? app->cfg.ui.dark_theme : false;
-        const ThemeColors tc = GetThemeColors(dark_ui);
+        const bool win_dark = IsSettingsWindowDark();
+        const ThemeColors tc = GetThemeColors(win_dark);
         HBRUSH outer_br = CreateSolidBrush(tc.page_bg);
         FillRect(hdc, &rc, outer_br);
         DeleteObject(outer_br);
 
-        const int gap = app ? app->S(12) : 12;
-        const int half_w = ((rc.right - rc.left) - gap) / 2;
-        const int title_h = app ? app->S(18) : 18;
+        const bool dark_ui = app ? app->cfg.ui.dark_theme : false;
+
+        const int card_w = std::min<int>(rc.right - rc.left, app ? app->S(220) : 220);
 
         LOGFONTW lf{};
         lf.lfHeight = -MulDiv(app ? std::clamp(app->cfg.ui.font_size_pt, 10, 16) : 12,
@@ -731,64 +745,50 @@ LRESULT CALLBACK CandPreviewProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
         wcsncpy_s(lf.lfFaceName, custom_face.empty() ? L"Microsoft JhengHei UI" : custom_face.c_str(), _TRUNCATE);
         HFONT preview_font = CreateFontIndirectW(&lf);
 
-        auto draw_card = [&](int x, const wchar_t* caption, uint32_t bg_rgb, uint32_t text_rgb, bool is_dark_card) {
-            RECT cap_rc{x, rc.top, x + half_w, rc.top + title_h};
-            HGDIOBJ prev_f = (app && app->font) ? SelectObject(hdc, app->font) : nullptr;
-            SetBkMode(hdc, TRANSPARENT);
-            SetTextColor(hdc, tc.text);
-            DrawTextW(hdc, caption, -1, &cap_rc, DT_SINGLELINE | DT_LEFT | DT_VCENTER);
-            if (prev_f) SelectObject(hdc, prev_f);
+        const zzhuyin::UiConfig preview_ui = app ? app->cfg.ui : zzhuyin::UiConfig{};
+        const auto rc_colors = zzhuyin::ResolveCandidateColors(preview_ui, dark_ui);
 
-            RECT card{x, rc.top + title_h + 2, x + half_w, rc.bottom - 2};
-            HBRUSH bg_br = CreateSolidBrush(RgbHexToColorRef(bg_rgb));
-            FillRect(hdc, &card, bg_br);
-            DeleteObject(bg_br);
+        RECT card{rc.left, rc.top + 2, rc.left + card_w, rc.bottom - 2};
+        HBRUSH bg_br = CreateSolidBrush(RgbHexToColorRef(rc_colors.bg_rgb));
+        FillRect(hdc, &card, bg_br);
+        DeleteObject(bg_br);
 
-            HPEN brd_pen = CreatePen(PS_SOLID, 1, is_dark_card ? RGB(74, 74, 74) : RGB(200, 200, 200));
-            HGDIOBJ old_pen = SelectObject(hdc, brd_pen);
-            HGDIOBJ old_br = SelectObject(hdc, GetStockObject(NULL_BRUSH));
-            Rectangle(hdc, card.left, card.top, card.right, card.bottom);
-            SelectObject(hdc, old_br);
-            SelectObject(hdc, old_pen);
-            DeleteObject(brd_pen);
+        HPEN brd_pen = CreatePen(PS_SOLID, 1, RgbHexToColorRef(rc_colors.border_rgb));
+        HGDIOBJ old_pen = SelectObject(hdc, brd_pen);
+        HGDIOBJ old_br = SelectObject(hdc, GetStockObject(NULL_BRUSH));
+        Rectangle(hdc, card.left, card.top, card.right, card.bottom);
+        SelectObject(hdc, old_br);
+        SelectObject(hdc, old_pen);
+        DeleteObject(brd_pen);
 
-            HGDIOBJ old_pf = preview_font ? SelectObject(hdc, preview_font) : nullptr;
-            const wchar_t* samples[] = {L"1. 注", L"2. 音", L"3. 简", L"4. 体"};
-            const int pad = app ? app->S(6) : 6;
-            const int item_w = (card.right - card.left - pad * 2) / 2;
-            const int item_h = (card.bottom - card.top - pad * 2) / 2;
-            for (int i = 0; i < 4; ++i) {
-                const int col = i % 2;
-                const int row = i / 2;
-                RECT irc{
-                    card.left + pad + col * item_w,
-                    card.top + pad + row * item_h,
-                    card.left + pad + (col + 1) * item_w - 2,
-                    card.top + pad + (row + 1) * item_h - 2,
-                };
-                if (i == 0) {
-                    HBRUSH sel_br = CreateSolidBrush(is_dark_card ? RGB(15, 118, 110) : RGB(0, 120, 215));
-                    FillRect(hdc, &irc, sel_br);
-                    DeleteObject(sel_br);
-                    SetTextColor(hdc, RGB(255, 255, 255));
-                } else {
-                    SetTextColor(hdc, RgbHexToColorRef(text_rgb));
-                }
-                RECT trc = irc;
-                trc.left += 4;
-                DrawTextW(hdc, samples[i], -1, &trc, DT_SINGLELINE | DT_LEFT | DT_VCENTER | DT_NOPREFIX);
+        HGDIOBJ old_pf = preview_font ? SelectObject(hdc, preview_font) : nullptr;
+        SetBkMode(hdc, TRANSPARENT);
+        const wchar_t* samples[] = {L"1. 繁", L"2. 體", L"3. 简", L"4. 体"};
+        const int pad = app ? app->S(6) : 6;
+        const int item_w = (card.right - card.left - pad * 2) / 2;
+        const int item_h = (card.bottom - card.top - pad * 2) / 2;
+        for (int i = 0; i < 4; ++i) {
+            const int col = i % 2;
+            const int row = i / 2;
+            RECT irc{
+                card.left + pad + col * item_w,
+                card.top + pad + row * item_h,
+                card.left + pad + (col + 1) * item_w - 2,
+                card.top + pad + (row + 1) * item_h - 2,
+            };
+            if (i == 0) {
+                HBRUSH sel_br = CreateSolidBrush(RgbHexToColorRef(rc_colors.sel_bg_rgb));
+                FillRect(hdc, &irc, sel_br);
+                DeleteObject(sel_br);
+                SetTextColor(hdc, RgbHexToColorRef(rc_colors.sel_text_rgb));
+            } else {
+                SetTextColor(hdc, RgbHexToColorRef(rc_colors.text_rgb));
             }
-            if (old_pf) SelectObject(hdc, old_pf);
-        };
-
-        draw_card(rc.left, L"淺色主題預覽",
-                  app ? app->cfg.ui.light_bg_rgb : zzhuyin::UiConfig::kDefaultLightBgRgb,
-                  app ? app->cfg.ui.light_text_rgb : zzhuyin::UiConfig::kDefaultLightTextRgb,
-                  false);
-        draw_card(rc.left + half_w + gap, L"深色主題預覽",
-                  app ? app->cfg.ui.dark_bg_rgb : zzhuyin::UiConfig::kDefaultDarkBgRgb,
-                  app ? app->cfg.ui.dark_text_rgb : zzhuyin::UiConfig::kDefaultDarkTextRgb,
-                  true);
+            RECT trc = irc;
+            trc.left += 4;
+            DrawTextW(hdc, samples[i], -1, &trc, DT_SINGLELINE | DT_LEFT | DT_VCENTER | DT_NOPREFIX);
+        }
+        if (old_pf) SelectObject(hdc, old_pf);
 
         if (preview_font) DeleteObject(preview_font);
         EndPaint(hwnd, &ps);
@@ -887,7 +887,7 @@ LRESULT CALLBACK CharsetDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 void ShowCharsetDialog(SettingsApp& app) {
     CharsetDialogState st{};
     st.filter = app.cfg.engine.charset_filter;
-    st.dark_theme = app.cfg.ui.dark_theme;
+    st.dark_theme = IsSettingsWindowDark();
     const ThemeColors tc = GetThemeColors(st.dark_theme);
     st.bg_brush = CreateSolidBrush(tc.win_bg);
 
@@ -1020,6 +1020,24 @@ void SyncAssocPageKeyVisibility(SettingsApp& app) {
     if (app.cmb_assoc_page_key) ShowWindow(app.cmb_assoc_page_key, show ? SW_SHOW : SW_HIDE);
 }
 
+void SyncAppearanceControlsVisibility(SettingsApp& app) {
+    const bool on_appearance_tab = app.tab && (TabCtrl_GetCurSel(app.tab) == 1);
+    const auto style = app.cfg.ui.appearance_style;
+    const bool show_theme = on_appearance_tab &&
+        (style == zzhuyin::AppearanceStyle::ZZhuyin || style == zzhuyin::AppearanceStyle::YahooKeyKey);
+    const bool show_custom = on_appearance_tab && (style == zzhuyin::AppearanceStyle::Custom);
+    for (HWND h : {app.lbl_theme, app.cmb_theme}) {
+        if (h) ShowWindow(h, show_theme ? SW_SHOW : SW_HIDE);
+    }
+    for (HWND h : {app.lbl_color_section, app.sep_color_section,
+                   app.lbl_custom_text, app.btn_custom_text,
+                   app.lbl_custom_bg, app.btn_custom_bg,
+                   app.lbl_custom_sel_bg, app.btn_custom_sel_bg,
+                   app.btn_reset_custom}) {
+        if (h) ShowWindow(h, show_custom ? SW_SHOW : SW_HIDE);
+    }
+}
+
 void LoadConfigIntoUi(SettingsApp& app) {
     SendMessageW(app.cmb_default_mode, CB_SETCURSEL, app.cfg.engine.default_native_mode ? 0 : 1, 0);
 
@@ -1033,6 +1051,10 @@ void LoadConfigIntoUi(SettingsApp& app) {
     SendMessageW(app.cmb_font_size, CB_SETCURSEL, font_idx, 0);
     SendMessageW(app.cmb_orientation, CB_SETCURSEL,
                  app.cfg.engine.orientation == zzhuyin::CandidateOrientation::Vertical ? 0 : 1, 0);
+    if (app.cmb_appearance_style) {
+        const int style_idx = std::clamp(static_cast<int>(app.cfg.ui.appearance_style), 0, 3);
+        SendMessageW(app.cmb_appearance_style, CB_SETCURSEL, style_idx, 0);
+    }
     int theme_idx = 0;
     switch (app.cfg.ui.theme_mode) {
         case zzhuyin::ThemeMode::Light:  theme_idx = 1; break;
@@ -1041,6 +1063,7 @@ void LoadConfigIntoUi(SettingsApp& app) {
         default:                         theme_idx = 0; break;
     }
     SendMessageW(app.cmb_theme, CB_SETCURSEL, theme_idx, 0);
+    SyncAppearanceControlsVisibility(app);
     SendMessageW(app.chk_associate, BM_SETCHECK,
                  app.cfg.engine.prompt_associate_phrase ? BST_CHECKED : BST_UNCHECKED, 0);
     if (app.cmb_assoc_page_key) {
@@ -1092,12 +1115,13 @@ void ShowTabPage(SettingsApp& app, int tab_idx) {
         for (HWND h : ctrls) ShowWindow(h, show ? SW_SHOW : SW_HIDE);
     };
     set_vis(app.tab0_ctrls, tab_idx == 0);
-    set_vis(app.tab_cand_ctrls, tab_idx == 1);
+    set_vis(app.tab_appearance_ctrls, tab_idx == 1);
     set_vis(app.tab1_ctrls, tab_idx == 2);
     set_vis(app.tab2_ctrls, tab_idx == 3);
     set_vis(app.tab3_ctrls, tab_idx == 4);
     set_vis(app.tab4_ctrls, tab_idx == 5);
     SyncAssocPageKeyVisibility(app);
+    SyncAppearanceControlsVisibility(app);
 }
 
 void BuildControls(SettingsApp& app) {
@@ -1114,7 +1138,7 @@ void BuildControls(SettingsApp& app) {
     TCITEMW ti{};
     ti.mask = TCIF_TEXT;
     ti.pszText = const_cast<LPWSTR>(L"一般"); TabCtrl_InsertItem(app.tab, 0, &ti);
-    ti.pszText = const_cast<LPWSTR>(L"候選字"); TabCtrl_InsertItem(app.tab, 1, &ti);
+    ti.pszText = const_cast<LPWSTR>(L"外觀"); TabCtrl_InsertItem(app.tab, 1, &ti);
     ti.pszText = const_cast<LPWSTR>(L"進階"); TabCtrl_InsertItem(app.tab, 2, &ti);
     ti.pszText = const_cast<LPWSTR>(L"鍵盤"); TabCtrl_InsertItem(app.tab, 3, &ti);
     ti.pszText = const_cast<LPWSTR>(L"設定檔"); TabCtrl_InsertItem(app.tab, 4, &ti);
@@ -1157,6 +1181,7 @@ void BuildControls(SettingsApp& app) {
             app.S(x), app.S(y), app.S(w), app.S(2),
             parent, nullptr, app.hInst, nullptr);
         bucket.push_back(sep);
+        return sep;
     };
 
     // Tab 0: 一般
@@ -1188,7 +1213,7 @@ void BuildControls(SettingsApp& app) {
     }
     app.tab0_ctrls.push_back(app.cmb_font_size);
 
-    add_label(app.tab0_ctrls, L"變更候選字窗的排列方向與外觀主題。", 38, 164, 400, 18);
+    add_label(app.tab0_ctrls, L"變更候選字窗的排列方向。", 38, 164, 400, 18);
     add_label(app.tab0_ctrls, L"候選窗方向(O):", 56, 188, 110, 18);
     app.cmb_orientation = CreateWindowExW(
         0, L"COMBOBOX", L"",
@@ -1200,22 +1225,10 @@ void BuildControls(SettingsApp& app) {
     SendMessageW(app.cmb_orientation, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"橫排"));
     app.tab0_ctrls.push_back(app.cmb_orientation);
 
-    add_label(app.tab0_ctrls, L"外觀主題(M):", 56, 218, 110, 18);
-    app.cmb_theme = CreateWindowExW(
-        0, L"COMBOBOX", L"",
-        WS_CHILD | WS_TABSTOP | CBS_DROPDOWNLIST,
-        app.S(172), app.S(214), app.S(160), app.S(120),
-        parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdCmbTheme)), app.hInst, nullptr);
-    ApplyFont(app.cmb_theme, app.font);
-    SendMessageW(app.cmb_theme, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"跟隨系統 (System)"));
-    SendMessageW(app.cmb_theme, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"淺色主題 (Light)"));
-    SendMessageW(app.cmb_theme, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"深色主題 (Dark)"));
-    app.tab0_ctrls.push_back(app.cmb_theme);
-
     app.chk_associate = CreateWindowExW(
         0, L"BUTTON", L"提示相關字詞(P)",
         WS_CHILD | WS_TABSTOP | BS_AUTOCHECKBOX,
-        app.S(42), app.S(248), app.S(180), app.S(22),
+        app.S(42), app.S(222), app.S(180), app.S(22),
         parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdChkAssociate)), app.hInst, nullptr);
     ApplyFont(app.chk_associate, app.font);
     app.tab0_ctrls.push_back(app.chk_associate);
@@ -1223,16 +1236,16 @@ void BuildControls(SettingsApp& app) {
     app.chk_ignore_capslock = CreateWindowExW(
         0, L"BUTTON", L"忽略 Caps Lock 狀態(L)",
         WS_CHILD | WS_TABSTOP | BS_AUTOCHECKBOX,
-        app.S(232), app.S(248), app.S(220), app.S(22),
+        app.S(232), app.S(222), app.S(220), app.S(22),
         parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdChkIgnoreCapsLock)), app.hInst, nullptr);
     ApplyFont(app.chk_ignore_capslock, app.font);
     app.tab0_ctrls.push_back(app.chk_ignore_capslock);
 
-    app.lbl_assoc_page_key = add_label(app.tab0_ctrls, L"相關字詞換頁鍵:", 56, 276, 110, 18);
+    app.lbl_assoc_page_key = add_label(app.tab0_ctrls, L"相關字詞換頁鍵:", 56, 252, 110, 18);
     app.cmb_assoc_page_key = CreateWindowExW(
         0, L"COMBOBOX", L"",
         WS_CHILD | WS_TABSTOP | CBS_DROPDOWNLIST,
-        app.S(172), app.S(272), app.S(160), app.S(120),
+        app.S(172), app.S(248), app.S(160), app.S(120),
         parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdCmbAssocPageKey)), app.hInst, nullptr);
     ApplyFont(app.cmb_assoc_page_key, app.font);
     SendMessageW(app.cmb_assoc_page_key, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Space"));
@@ -1240,107 +1253,124 @@ void BuildControls(SettingsApp& app) {
     SendMessageW(app.cmb_assoc_page_key, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Tab"));
     app.tab0_ctrls.push_back(app.cmb_assoc_page_key);
 
-    add_label(app.tab0_ctrls, L"輸出設定:", 26, 304, 70, 18);
-    add_sep(app.tab0_ctrls, 96, 312, 360);
+    add_label(app.tab0_ctrls, L"輸出設定:", 26, 286, 70, 18);
+    add_sep(app.tab0_ctrls, 96, 294, 360);
 
-    add_label(app.tab0_ctrls, L"選擇輸出字種。", 38, 324, 200, 18);
+    add_label(app.tab0_ctrls, L"選擇輸出字種。", 38, 308, 200, 18);
     app.rad_traditional = CreateWindowExW(
         0, L"BUTTON", L"繁體字 (T)",
         WS_CHILD | WS_GROUP | WS_TABSTOP | BS_AUTORADIOBUTTON,
-        app.S(64), app.S(344), app.S(140), app.S(20),
+        app.S(64), app.S(330), app.S(140), app.S(20),
         parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdRadTraditional)), app.hInst, nullptr);
     app.rad_simplified = CreateWindowExW(
         0, L"BUTTON", L"简体字 (S)",
         WS_CHILD | WS_TABSTOP | BS_AUTORADIOBUTTON,
-        app.S(64), app.S(364), app.S(140), app.S(20),
+        app.S(64), app.S(352), app.S(140), app.S(20),
         parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdRadSimplified)), app.hInst, nullptr);
     ApplyFont(app.rad_traditional, app.font);
     ApplyFont(app.rad_simplified, app.font);
     app.tab0_ctrls.push_back(app.rad_traditional);
     app.tab0_ctrls.push_back(app.rad_simplified);
 
-    add_label(app.tab0_ctrls, L"選擇輸出字元集 (請確定已經安裝所需字型檔案)。", 38, 388, 400, 18);
+    add_label(app.tab0_ctrls, L"選擇輸出字元集 (請確定已經安裝所需字型檔案)。", 38, 380, 400, 18);
     app.btn_charset = CreateWindowExW(
         0, L"BUTTON", L"字元集設定(C)...",
         WS_CHILD | WS_TABSTOP | BS_PUSHBUTTON,
-        app.S(56), app.S(410), app.S(130), app.S(26),
+        app.S(56), app.S(404), app.S(130), app.S(26),
         parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdBtnCharset)), app.hInst, nullptr);
     ApplyFont(app.btn_charset, app.font);
     app.tab0_ctrls.push_back(app.btn_charset);
 
-    // Tab 1: 候選字
-    add_label(app.tab_cand_ctrls, L"候選字字型:", 26, 44, 82, 18);
-    add_sep(app.tab_cand_ctrls, 110, 52, 346);
+    // Tab 1: 外觀
+    app.lbl_font_section = add_label(app.tab_appearance_ctrls, L"字型設定:", 26, 44, 70, 18);
+    app.sep_font_section = add_sep(app.tab_appearance_ctrls, 98, 52, 358);
 
-    add_label(app.tab_cand_ctrls, L"字型名稱(N):", 42, 72, 84, 18);
+    app.lbl_cand_font = add_label(app.tab_appearance_ctrls, L"字型名稱(N):", 42, 74, 84, 18);
     app.cmb_cand_font = CreateWindowExW(
         0, L"COMBOBOX", L"",
         WS_CHILD | WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST,
-        app.S(130), app.S(68), app.S(240), app.S(240),
+        app.S(148), app.S(70), app.S(240), app.S(240),
         parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdCmbCandFont)), app.hInst, nullptr);
     ApplyFont(app.cmb_cand_font, app.font);
     PopulateCandFontCombo(app);
-    app.tab_cand_ctrls.push_back(app.cmb_cand_font);
+    app.tab_appearance_ctrls.push_back(app.cmb_cand_font);
 
-    add_label(app.tab_cand_ctrls, L"顏色設定:", 26, 108, 70, 18);
-    add_sep(app.tab_cand_ctrls, 98, 116, 358);
+    add_label(app.tab_appearance_ctrls, L"外觀樣式:", 26, 108, 70, 18);
+    add_sep(app.tab_appearance_ctrls, 98, 116, 358);
 
-    add_label(app.tab_cand_ctrls, L"淺色主題：", 42, 134, 90, 18);
-    add_label(app.tab_cand_ctrls, L"文字顏色:", 52, 158, 66, 18);
-    app.btn_light_text = CreateWindowExW(
+    add_label(app.tab_appearance_ctrls, L"配色樣式(S):", 42, 138, 96, 18);
+    app.cmb_appearance_style = CreateWindowExW(
+        0, L"COMBOBOX", L"",
+        WS_CHILD | WS_TABSTOP | CBS_DROPDOWNLIST,
+        app.S(148), app.S(134), app.S(200), app.S(140),
+        parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdCmbAppearanceStyle)), app.hInst, nullptr);
+    ApplyFont(app.cmb_appearance_style, app.font);
+    SendMessageW(app.cmb_appearance_style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Z注音(預設)"));
+    SendMessageW(app.cmb_appearance_style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Windows"));
+    SendMessageW(app.cmb_appearance_style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Yahoo Key Key"));
+    SendMessageW(app.cmb_appearance_style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"自訂"));
+    app.tab_appearance_ctrls.push_back(app.cmb_appearance_style);
+
+    app.lbl_theme = add_label(app.tab_appearance_ctrls, L"外觀主題(M):", 42, 172, 96, 18);
+    app.cmb_theme = CreateWindowExW(
+        0, L"COMBOBOX", L"",
+        WS_CHILD | WS_TABSTOP | CBS_DROPDOWNLIST,
+        app.S(148), app.S(168), app.S(200), app.S(120),
+        parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdCmbTheme)), app.hInst, nullptr);
+    ApplyFont(app.cmb_theme, app.font);
+    SendMessageW(app.cmb_theme, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"跟隨系統 (System)"));
+    SendMessageW(app.cmb_theme, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"淺色主題 (Light)"));
+    SendMessageW(app.cmb_theme, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"深色主題 (Dark)"));
+    app.tab_appearance_ctrls.push_back(app.cmb_theme);
+
+    app.lbl_color_section = add_label(app.tab_appearance_ctrls, L"顏色設定:", 26, 202, 70, 18);
+    app.sep_color_section = add_sep(app.tab_appearance_ctrls, 98, 210, 358);
+
+    app.lbl_custom_text = add_label(app.tab_appearance_ctrls, L"文字顏色:", 42, 232, 66, 18);
+    app.btn_custom_text = CreateWindowExW(
         0, L"BUTTON", L"#202020",
         WS_CHILD | WS_TABSTOP | BS_PUSHBUTTON,
-        app.S(122), app.S(154), app.S(92), app.S(24),
-        parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdBtnLightText)), app.hInst, nullptr);
-    ApplyFont(app.btn_light_text, app.font);
-    app.tab_cand_ctrls.push_back(app.btn_light_text);
+        app.S(114), app.S(228), app.S(88), app.S(24),
+        parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdBtnCustomText)), app.hInst, nullptr);
+    ApplyFont(app.btn_custom_text, app.font);
+    app.tab_appearance_ctrls.push_back(app.btn_custom_text);
 
-    add_label(app.tab_cand_ctrls, L"背景顏色:", 236, 158, 66, 18);
-    app.btn_light_bg = CreateWindowExW(
-        0, L"BUTTON", L"#FCFCFC",
+    app.lbl_custom_bg = add_label(app.tab_appearance_ctrls, L"背景顏色(B):", 222, 232, 76, 18);
+    app.btn_custom_bg = CreateWindowExW(
+        0, L"BUTTON", L"#FFFFFF",
         WS_CHILD | WS_TABSTOP | BS_PUSHBUTTON,
-        app.S(306), app.S(154), app.S(92), app.S(24),
-        parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdBtnLightBg)), app.hInst, nullptr);
-    ApplyFont(app.btn_light_bg, app.font);
-    app.tab_cand_ctrls.push_back(app.btn_light_bg);
+        app.S(302), app.S(228), app.S(88), app.S(24),
+        parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdBtnCustomBg)), app.hInst, nullptr);
+    ApplyFont(app.btn_custom_bg, app.font);
+    app.tab_appearance_ctrls.push_back(app.btn_custom_bg);
 
-    add_label(app.tab_cand_ctrls, L"深色主題：", 42, 190, 90, 18);
-    add_label(app.tab_cand_ctrls, L"文字顏色:", 52, 214, 66, 18);
-    app.btn_dark_text = CreateWindowExW(
-        0, L"BUTTON", L"#F0F0F0",
+    app.lbl_custom_sel_bg = add_label(app.tab_appearance_ctrls, L"選擇顏色:", 42, 264, 66, 18);
+    app.btn_custom_sel_bg = CreateWindowExW(
+        0, L"BUTTON", L"#0078D7",
         WS_CHILD | WS_TABSTOP | BS_PUSHBUTTON,
-        app.S(122), app.S(210), app.S(92), app.S(24),
-        parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdBtnDarkText)), app.hInst, nullptr);
-    ApplyFont(app.btn_dark_text, app.font);
-    app.tab_cand_ctrls.push_back(app.btn_dark_text);
+        app.S(114), app.S(260), app.S(88), app.S(24),
+        parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdBtnCustomSelBg)), app.hInst, nullptr);
+    ApplyFont(app.btn_custom_sel_bg, app.font);
+    app.tab_appearance_ctrls.push_back(app.btn_custom_sel_bg);
 
-    add_label(app.tab_cand_ctrls, L"背景顏色:", 236, 214, 66, 18);
-    app.btn_dark_bg = CreateWindowExW(
-        0, L"BUTTON", L"#202020",
-        WS_CHILD | WS_TABSTOP | BS_PUSHBUTTON,
-        app.S(306), app.S(210), app.S(92), app.S(24),
-        parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdBtnDarkBg)), app.hInst, nullptr);
-    ApplyFont(app.btn_dark_bg, app.font);
-    app.tab_cand_ctrls.push_back(app.btn_dark_bg);
-
-    add_label(app.tab_cand_ctrls, L"即時預覽:", 26, 250, 70, 18);
-    add_sep(app.tab_cand_ctrls, 98, 258, 358);
+    add_label(app.tab_appearance_ctrls, L"即時預覽:", 26, 300, 70, 18);
+    add_sep(app.tab_appearance_ctrls, 98, 308, 358);
 
     app.cand_preview = CreateWindowExW(
         0, kCandPreviewClass, L"",
         WS_CHILD,
-        app.S(38), app.S(272), app.S(412), app.S(114),
+        app.S(38), app.S(322), app.S(228), app.S(96),
         parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdCandPreview)), app.hInst, nullptr);
     SetWindowLongPtrW(app.cand_preview, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&app));
-    app.tab_cand_ctrls.push_back(app.cand_preview);
+    app.tab_appearance_ctrls.push_back(app.cand_preview);
 
-    app.btn_reset_cand = CreateWindowExW(
-        0, L"BUTTON", L"還原預設(D)",
+    app.btn_reset_custom = CreateWindowExW(
+        0, L"BUTTON", L"恢復預設(D)",
         WS_CHILD | WS_TABSTOP | BS_PUSHBUTTON,
-        app.S(38), app.S(398), app.S(116), app.S(28),
-        parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdBtnResetCand)), app.hInst, nullptr);
-    ApplyFont(app.btn_reset_cand, app.font);
-    app.tab_cand_ctrls.push_back(app.btn_reset_cand);
+        app.S(282), app.S(356), app.S(116), app.S(28),
+        parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdBtnResetCustom)), app.hInst, nullptr);
+    ApplyFont(app.btn_reset_custom, app.font);
+    app.tab_appearance_ctrls.push_back(app.btn_reset_custom);
 
     // Tab 2: 進階
     add_label(app.tab1_ctrls, L"設定(S):", 26, 48, 60, 18);
@@ -1539,7 +1569,7 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         case WM_CTLCOLORBTN: {
             HWND ctrl = reinterpret_cast<HWND>(lParam);
             HDC hdc = reinterpret_cast<HDC>(wParam);
-            const ThemeColors tc = GetThemeColors(app->cfg.ui.dark_theme);
+            const ThemeColors tc = GetThemeColors(IsSettingsWindowDark());
             SetTextColor(hdc, tc.text);
             if (ctrl == app->btn_ok || ctrl == app->btn_cancel || ctrl == app->btn_apply) {
                 SetBkColor(hdc, tc.win_bg);
@@ -1588,6 +1618,33 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                     : zzhuyin::CandidateOrientation::Horizontal;
                 return 0;
             }
+            if (id == kIdCmbAppearanceStyle && code == CBN_SELCHANGE) {
+                const LRESULT sel = SendMessageW(app->cmb_appearance_style, CB_GETCURSEL, 0, 0);
+                if (sel >= 0 && sel <= 3) {
+                    app->cfg.ui.appearance_style = static_cast<zzhuyin::AppearanceStyle>(sel);
+                    SyncAppearanceControlsVisibility(*app);
+                    if (app->cand_preview) InvalidateRect(app->cand_preview, nullptr, TRUE);
+                }
+                return 0;
+            }
+            if (id == kIdBtnCustomText && code == BN_CLICKED) {
+                if (PickColorDialog(*app, app->cfg.ui.custom_text_rgb)) UpdateCandColorButtons(*app);
+                return 0;
+            }
+            if (id == kIdBtnCustomBg && code == BN_CLICKED) {
+                if (PickColorDialog(*app, app->cfg.ui.custom_bg_rgb)) UpdateCandColorButtons(*app);
+                return 0;
+            }
+            if (id == kIdBtnCustomSelBg && code == BN_CLICKED) {
+                if (PickColorDialog(*app, app->cfg.ui.custom_sel_bg_rgb)) UpdateCandColorButtons(*app);
+                return 0;
+            }
+            if (id == kIdBtnResetCustom && code == BN_CLICKED) {
+                app->cfg.ui.ResetCandidateAppearance();
+                if (app->cmb_cand_font) SendMessageW(app->cmb_cand_font, CB_SETCURSEL, 0, 0);
+                UpdateCandColorButtons(*app);
+                return 0;
+            }
             if (id == kIdCmbTheme && code == CBN_SELCHANGE) {
                 const LRESULT sel = SendMessageW(app->cmb_theme, CB_GETCURSEL, 0, 0);
                 if (sel == 1) {
@@ -1598,7 +1655,7 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                     app->cfg.ui.theme_mode = zzhuyin::ThemeMode::System;
                 }
                 app->cfg.ui.dark_theme = ConfigStore::ResolveDarkTheme(app->cfg.ui);
-                ApplyThemeToMainWindow(*app);
+                if (app->cand_preview) InvalidateRect(app->cand_preview, nullptr, TRUE);
                 return 0;
             }
             if (id == kIdChkAssociate && code == BN_CLICKED) {
@@ -1709,28 +1766,6 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                     app->cfg.ui.font_family = app->cand_font_values[static_cast<size_t>(sel)];
                     if (app->cand_preview) InvalidateRect(app->cand_preview, nullptr, TRUE);
                 }
-                return 0;
-            }
-            if (id == kIdBtnLightText && code == BN_CLICKED) {
-                if (PickColorDialog(*app, app->cfg.ui.light_text_rgb)) UpdateCandColorButtons(*app);
-                return 0;
-            }
-            if (id == kIdBtnLightBg && code == BN_CLICKED) {
-                if (PickColorDialog(*app, app->cfg.ui.light_bg_rgb)) UpdateCandColorButtons(*app);
-                return 0;
-            }
-            if (id == kIdBtnDarkText && code == BN_CLICKED) {
-                if (PickColorDialog(*app, app->cfg.ui.dark_text_rgb)) UpdateCandColorButtons(*app);
-                return 0;
-            }
-            if (id == kIdBtnDarkBg && code == BN_CLICKED) {
-                if (PickColorDialog(*app, app->cfg.ui.dark_bg_rgb)) UpdateCandColorButtons(*app);
-                return 0;
-            }
-            if (id == kIdBtnResetCand && code == BN_CLICKED) {
-                app->cfg.ui.ResetCandidateAppearance();
-                if (app->cmb_cand_font) SendMessageW(app->cmb_cand_font, CB_SETCURSEL, 0, 0);
-                UpdateCandColorButtons(*app);
                 return 0;
             }
             if (id == kIdBtnCheckUpdate && code == BN_CLICKED) {

@@ -95,6 +95,10 @@ bool IsRestrictedToAsciiInputMode(NSString* mode) {
     candPanel.lightTextRgb = cfg.ui.light_text_rgb;
     candPanel.darkBgRgb = cfg.ui.dark_bg_rgb;
     candPanel.darkTextRgb = cfg.ui.dark_text_rgb;
+    candPanel.appearanceStyle = cfg.ui.appearance_style;
+    candPanel.customBgRgb = cfg.ui.custom_bg_rgb;
+    candPanel.customTextRgb = cfg.ui.custom_text_rgb;
+    candPanel.customSelBgRgb = cfg.ui.custom_sel_bg_rgb;
     candPanel.darkTheme = isDark;
 
     MacSymbolPanel* symPanel = [MacSymbolPanel sharedPanel];

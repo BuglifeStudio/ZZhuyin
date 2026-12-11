@@ -86,6 +86,10 @@ NSScreen* ScreenForRect(NSRect rect) {
 @property (nonatomic, assign) uint32_t lightTextRgb;
 @property (nonatomic, assign) uint32_t darkBgRgb;
 @property (nonatomic, assign) uint32_t darkTextRgb;
+@property (nonatomic, assign) zzhuyin::AppearanceStyle appearanceStyle;
+@property (nonatomic, assign) uint32_t customBgRgb;
+@property (nonatomic, assign) uint32_t customTextRgb;
+@property (nonatomic, assign) uint32_t customSelBgRgb;
 @property (nonatomic, assign) BOOL darkTheme;
 @property (nonatomic, copy, nullable) void (^onSelect)(NSUInteger pageOffset);
 
@@ -107,6 +111,10 @@ NSScreen* ScreenForRect(NSRect rect) {
         _lightTextRgb = zzhuyin::UiConfig::kDefaultLightTextRgb;
         _darkBgRgb = zzhuyin::UiConfig::kDefaultDarkBgRgb;
         _darkTextRgb = zzhuyin::UiConfig::kDefaultDarkTextRgb;
+        _appearanceStyle = zzhuyin::AppearanceStyle::ZZhuyin;
+        _customBgRgb = zzhuyin::UiConfig::kDefaultCustomBgRgb;
+        _customTextRgb = zzhuyin::UiConfig::kDefaultCustomTextRgb;
+        _customSelBgRgb = zzhuyin::UiConfig::kDefaultCustomSelBgRgb;
         _orientation = zzhuyin::CandidateOrientation::Vertical;
         _hoverIndex = -1;
     }
@@ -254,13 +262,25 @@ NSScreen* ScreenForRect(NSRect rect) {
     }
 
     NSRect bounds = self.bounds;
-    NSColor* bgCol       = RgbHexColor(_darkTheme ? _darkBgRgb : _lightBgRgb);
-    NSColor* borderCol   = _darkTheme ? RgbaColor(74, 74, 74)   : RgbaColor(200, 200, 200);
-    NSColor* selBgCol    = _darkTheme ? RgbaColor(15, 118, 110) : RgbaColor(0, 120, 215);
-    NSColor* hovBgCol    = _darkTheme ? RgbaColor(52, 52, 52)   : RgbaColor(229, 241, 251);
-    NSColor* textCol     = RgbHexColor(_darkTheme ? _darkTextRgb : _lightTextRgb);
+    zzhuyin::UiConfig ui{};
+    ui.light_bg_rgb = _lightBgRgb;
+    ui.light_text_rgb = _lightTextRgb;
+    ui.dark_bg_rgb = _darkBgRgb;
+    ui.dark_text_rgb = _darkTextRgb;
+    ui.appearance_style = _appearanceStyle;
+    ui.custom_bg_rgb = _customBgRgb;
+    ui.custom_text_rgb = _customTextRgb;
+    ui.custom_sel_bg_rgb = _customSelBgRgb;
+    const auto rcColors = zzhuyin::ResolveCandidateColors(
+        ui, _darkTheme != NO, _candidateView.isAssociate != NO);
+
+    NSColor* bgCol       = RgbHexColor(rcColors.bg_rgb);
+    NSColor* borderCol   = RgbHexColor(rcColors.border_rgb);
+    NSColor* selBgCol    = RgbHexColor(rcColors.sel_bg_rgb);
+    NSColor* hovBgCol    = RgbHexColor(rcColors.hov_bg_rgb);
+    NSColor* textCol     = RgbHexColor(rcColors.text_rgb);
     NSColor* hovTextCol  = textCol;
-    NSColor* footerCol   = _darkTheme ? RgbaColor(165, 165, 165): RgbaColor(110, 110, 110);
+    NSColor* footerCol   = RgbHexColor(rcColors.footer_rgb);
 
     NSBezierPath* bgPath = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(bounds, 0.5, 0.5)
                                                            xRadius:kCornerRad
@@ -365,6 +385,10 @@ NSScreen* ScreenForRect(NSRect rect) {
     uint32_t _lightTextRgb;
     uint32_t _darkBgRgb;
     uint32_t _darkTextRgb;
+    zzhuyin::AppearanceStyle _appearanceStyle;
+    uint32_t _customBgRgb;
+    uint32_t _customTextRgb;
+    uint32_t _customSelBgRgb;
     BOOL _darkTheme;
 }
 
@@ -386,6 +410,10 @@ NSScreen* ScreenForRect(NSRect rect) {
         _lightTextRgb = zzhuyin::UiConfig::kDefaultLightTextRgb;
         _darkBgRgb = zzhuyin::UiConfig::kDefaultDarkBgRgb;
         _darkTextRgb = zzhuyin::UiConfig::kDefaultDarkTextRgb;
+        _appearanceStyle = zzhuyin::AppearanceStyle::ZZhuyin;
+        _customBgRgb = zzhuyin::UiConfig::kDefaultCustomBgRgb;
+        _customTextRgb = zzhuyin::UiConfig::kDefaultCustomTextRgb;
+        _customSelBgRgb = zzhuyin::UiConfig::kDefaultCustomSelBgRgb;
         _darkTheme = NO;
     }
     return self;
@@ -419,6 +447,10 @@ NSScreen* ScreenForRect(NSRect rect) {
     _contentView.lightTextRgb = _lightTextRgb;
     _contentView.darkBgRgb = _darkBgRgb;
     _contentView.darkTextRgb = _darkTextRgb;
+    _contentView.appearanceStyle = _appearanceStyle;
+    _contentView.customBgRgb = _customBgRgb;
+    _contentView.customTextRgb = _customTextRgb;
+    _contentView.customSelBgRgb = _customSelBgRgb;
     _contentView.darkTheme = _darkTheme;
     __weak MacCandidatePanel* weakSelf = self;
     _contentView.onSelect = ^(NSUInteger pageOffset) {
@@ -498,6 +530,54 @@ NSScreen* ScreenForRect(NSRect rect) {
     }
 }
 
+- (zzhuyin::AppearanceStyle)appearanceStyle {
+    return _appearanceStyle;
+}
+
+- (void)setAppearanceStyle:(zzhuyin::AppearanceStyle)appearanceStyle {
+    _appearanceStyle = appearanceStyle;
+    if (_contentView) {
+        _contentView.appearanceStyle = appearanceStyle;
+        if (_panel.isVisible) [_contentView setNeedsDisplay:YES];
+    }
+}
+
+- (uint32_t)customBgRgb {
+    return _customBgRgb;
+}
+
+- (void)setCustomBgRgb:(uint32_t)customBgRgb {
+    _customBgRgb = customBgRgb & 0xFFFFFFu;
+    if (_contentView) {
+        _contentView.customBgRgb = _customBgRgb;
+        if (_panel.isVisible) [_contentView setNeedsDisplay:YES];
+    }
+}
+
+- (uint32_t)customTextRgb {
+    return _customTextRgb;
+}
+
+- (void)setCustomTextRgb:(uint32_t)customTextRgb {
+    _customTextRgb = customTextRgb & 0xFFFFFFu;
+    if (_contentView) {
+        _contentView.customTextRgb = _customTextRgb;
+        if (_panel.isVisible) [_contentView setNeedsDisplay:YES];
+    }
+}
+
+- (uint32_t)customSelBgRgb {
+    return _customSelBgRgb;
+}
+
+- (void)setCustomSelBgRgb:(uint32_t)customSelBgRgb {
+    _customSelBgRgb = customSelBgRgb & 0xFFFFFFu;
+    if (_contentView) {
+        _contentView.customSelBgRgb = _customSelBgRgb;
+        if (_panel.isVisible) [_contentView setNeedsDisplay:YES];
+    }
+}
+
 - (BOOL)darkTheme {
     return _darkTheme;
 }
@@ -529,6 +609,10 @@ NSScreen* ScreenForRect(NSRect rect) {
     _contentView.lightTextRgb = _lightTextRgb;
     _contentView.darkBgRgb = _darkBgRgb;
     _contentView.darkTextRgb = _darkTextRgb;
+    _contentView.appearanceStyle = _appearanceStyle;
+    _contentView.customBgRgb = _customBgRgb;
+    _contentView.customTextRgb = _customTextRgb;
+    _contentView.customSelBgRgb = _customSelBgRgb;
     _contentView.darkTheme = _darkTheme;
 
     const NSSize panelSize = [_contentView computeLayout];

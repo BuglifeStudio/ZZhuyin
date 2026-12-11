@@ -96,6 +96,20 @@ void CandidateWindow::SetColors(
     }
 }
 
+void CandidateWindow::SetAppearance(
+    zzhuyin::AppearanceStyle style,
+    uint32_t custom_bg_rgb,
+    uint32_t custom_text_rgb,
+    uint32_t custom_sel_bg_rgb) {
+    appearance_style_ = style;
+    custom_bg_rgb_ = custom_bg_rgb & 0xFFFFFFu;
+    custom_text_rgb_ = custom_text_rgb & 0xFFFFFFu;
+    custom_sel_bg_rgb_ = custom_sel_bg_rgb & 0xFFFFFFu;
+    if (hwnd_ && view_.active) {
+        InvalidateRect(hwnd_, nullptr, FALSE);
+    }
+}
+
 void CandidateWindow::SetDarkTheme(bool dark) {
     if (dark_theme_ != dark) {
         dark_theme_ = dark;
@@ -373,12 +387,24 @@ void CandidateWindow::Paint(HDC hdc) {
     HBITMAP mem_bmp = CreateCompatibleBitmap(hdc, width, height);
     HGDIOBJ old_bmp = SelectObject(mem_dc, mem_bmp);
 
-    const COLORREF bg_col       = RgbHexToColorRef(dark_theme_ ? dark_bg_rgb_ : light_bg_rgb_);
-    const COLORREF sel_bg_col   = dark_theme_ ? RGB(15, 118, 110) : RGB(0, 120, 215);
-    const COLORREF hov_bg_col   = dark_theme_ ? RGB(52, 52, 52)   : RGB(229, 241, 251);
-    const COLORREF text_col     = RgbHexToColorRef(dark_theme_ ? dark_text_rgb_ : light_text_rgb_);
+    zzhuyin::UiConfig ui{};
+    ui.light_bg_rgb     = light_bg_rgb_;
+    ui.light_text_rgb   = light_text_rgb_;
+    ui.dark_bg_rgb      = dark_bg_rgb_;
+    ui.dark_text_rgb    = dark_text_rgb_;
+    ui.appearance_style  = appearance_style_;
+    ui.custom_bg_rgb     = custom_bg_rgb_;
+    ui.custom_text_rgb   = custom_text_rgb_;
+    ui.custom_sel_bg_rgb = custom_sel_bg_rgb_;
+    const auto rc_colors = zzhuyin::ResolveCandidateColors(ui, dark_theme_, view_.is_associate);
+
+    const COLORREF bg_col       = RgbHexToColorRef(rc_colors.bg_rgb);
+    const COLORREF sel_bg_col   = RgbHexToColorRef(rc_colors.sel_bg_rgb);
+    const COLORREF sel_text_col = RgbHexToColorRef(rc_colors.sel_text_rgb);
+    const COLORREF hov_bg_col   = RgbHexToColorRef(rc_colors.hov_bg_rgb);
+    const COLORREF text_col     = RgbHexToColorRef(rc_colors.text_rgb);
     const COLORREF hov_text_col = text_col;
-    const COLORREF footer_col   = dark_theme_ ? RGB(165, 165, 165): RGB(110, 110, 110);
+    const COLORREF footer_col   = RgbHexToColorRef(rc_colors.footer_rgb);
 
     HBRUSH bg_brush = CreateSolidBrush(bg_col);
     FillRect(mem_dc, &rc, bg_brush);
@@ -400,7 +426,7 @@ void CandidateWindow::Paint(HDC hdc) {
             HBRUSH sel_brush = CreateSolidBrush(sel_bg_col);
             FillRect(mem_dc, &item_rc, sel_brush);
             DeleteObject(sel_brush);
-            SetTextColor(mem_dc, RGB(255, 255, 255));
+            SetTextColor(mem_dc, sel_text_col);
         } else if (hovered) {
             HBRUSH hov_brush = CreateSolidBrush(hov_bg_col);
             FillRect(mem_dc, &item_rc, hov_brush);

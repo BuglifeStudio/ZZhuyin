@@ -28,6 +28,8 @@ TEST(ConfigYamlRoundTrip) {
     in_cfg.ui.light_text_rgb = 0x112233u;
     in_cfg.ui.dark_bg_rgb = 0x101820u;
     in_cfg.ui.dark_text_rgb = 0xFFEEDDu;
+    in_cfg.ui.appearance_style = zzhuyin::AppearanceStyle::YahooKeyKey;
+    in_cfg.ui.custom_bg_rgb = 0x224466u;
     in_cfg.ui.theme_mode = zzhuyin::ThemeMode::Dark;
     in_cfg.ui.dark_theme = true;
 
@@ -57,6 +59,8 @@ TEST(ConfigYamlRoundTrip) {
     EXPECT_EQ(parsed.ui.light_text_rgb, 0x112233u);
     EXPECT_EQ(parsed.ui.dark_bg_rgb, 0x101820u);
     EXPECT_EQ(parsed.ui.dark_text_rgb, 0xFFEEDDu);
+    EXPECT_EQ(parsed.ui.appearance_style, zzhuyin::AppearanceStyle::YahooKeyKey);
+    EXPECT_EQ(parsed.ui.custom_bg_rgb, 0x224466u);
     EXPECT_EQ(parsed.ui.dark_theme, true);
 
     parsed.ui.ResetCandidateAppearance();
@@ -65,6 +69,55 @@ TEST(ConfigYamlRoundTrip) {
     EXPECT_EQ(parsed.ui.light_text_rgb, zzhuyin::UiConfig::kDefaultLightTextRgb);
     EXPECT_EQ(parsed.ui.dark_bg_rgb, zzhuyin::UiConfig::kDefaultDarkBgRgb);
     EXPECT_EQ(parsed.ui.dark_text_rgb, zzhuyin::UiConfig::kDefaultDarkTextRgb);
+    EXPECT_EQ(parsed.ui.custom_bg_rgb, zzhuyin::UiConfig::kDefaultCustomBgRgb);
+}
+
+TEST(AppearanceStyleColorResolution) {
+    zzhuyin::UiConfig ui{};
+
+    // 1. ZZhuyin (default)
+    ui.appearance_style = zzhuyin::AppearanceStyle::ZZhuyin;
+    auto light_zz = zzhuyin::ResolveCandidateColors(ui, false);
+    EXPECT_EQ(light_zz.bg_rgb, zzhuyin::UiConfig::kDefaultLightBgRgb);
+    EXPECT_FALSE(light_zz.is_dark);
+    auto dark_zz = zzhuyin::ResolveCandidateColors(ui, true);
+    EXPECT_EQ(dark_zz.bg_rgb, zzhuyin::UiConfig::kDefaultDarkBgRgb);
+    EXPECT_TRUE(dark_zz.is_dark);
+
+    // 2. Windows (classic Windows IME style, ignores dark flag, green text for associate)
+    ui.appearance_style = zzhuyin::AppearanceStyle::Windows;
+    auto win_c = zzhuyin::ResolveCandidateColors(ui, true, false);
+    EXPECT_EQ(win_c.bg_rgb, 0xD4D0C8u);
+    EXPECT_EQ(win_c.text_rgb, 0x000000u);
+    EXPECT_EQ(win_c.sel_bg_rgb, 0x0A246Au);
+    EXPECT_FALSE(win_c.is_dark);
+    auto win_assoc = zzhuyin::ResolveCandidateColors(ui, false, true);
+    EXPECT_EQ(win_assoc.bg_rgb, 0xD4D0C8u);
+    EXPECT_EQ(win_assoc.text_rgb, 0x008000u);
+    EXPECT_FALSE(win_assoc.is_dark);
+
+    // 3. Yahoo Key Key (light & dark)
+    ui.appearance_style = zzhuyin::AppearanceStyle::YahooKeyKey;
+    auto yh_light = zzhuyin::ResolveCandidateColors(ui, false);
+    EXPECT_EQ(yh_light.bg_rgb, 0xE6E6E6u);
+    EXPECT_EQ(yh_light.sel_bg_rgb, 0x800080u);
+    EXPECT_FALSE(yh_light.is_dark);
+    auto yh_dark = zzhuyin::ResolveCandidateColors(ui, true);
+    EXPECT_EQ(yh_dark.bg_rgb, 0x000000u);
+    EXPECT_EQ(yh_dark.text_rgb, 0xFFFFFFu);
+    EXPECT_EQ(yh_dark.sel_bg_rgb, 0x800080u);
+    EXPECT_TRUE(yh_dark.is_dark);
+
+    // 4. Custom background, text, and selection colors
+    ui.appearance_style = zzhuyin::AppearanceStyle::Custom;
+    ui.custom_bg_rgb = 0x102030u;
+    ui.custom_text_rgb = 0xE0E0E0u;
+    ui.custom_sel_bg_rgb = 0xFF8800u;
+    auto custom_dark = zzhuyin::ResolveCandidateColors(ui, false);
+    EXPECT_EQ(custom_dark.bg_rgb, 0x102030u);
+    EXPECT_EQ(custom_dark.text_rgb, 0xE0E0E0u);
+    EXPECT_EQ(custom_dark.sel_bg_rgb, 0xFF8800u);
+    EXPECT_TRUE(custom_dark.is_dark);
 }
 
 TEST(ConfigYamlBomCommentsAndClamp) {
