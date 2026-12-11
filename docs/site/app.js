@@ -115,4 +115,80 @@
     }
   }
   loadLatestRelease();
+
+  // ---- 4. Hero ZZhuyin Typing Animation ----
+  const heroCommitted = document.getElementById("hero-committed");
+  const heroPreedit = document.getElementById("hero-preedit");
+  const heroCandList = document.getElementById("hero-cand-list");
+  const heroCandPage = document.getElementById("hero-cand-page");
+  const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  if (heroCommitted && heroPreedit && candPreview && heroCandList && heroCandPage && !reduceMotion) {
+    const CAND_SETS = {
+      "ㄓㄨˋ": { page: "1/6", items: ["住","著","助","注","祝","駐","註","柱","蛀"] },
+      "ㄧㄣ":  { page: "1/2", items: ["音","因","陰","殷","姻","茵","湮","吟","銀"] },
+      "ㄉㄚˇ": { page: "1/1", items: ["打","沓"] },
+      "ㄗˋ":  { page: "1/1", items: ["字","自","恣","漬"] },
+      "ㄅㄨˋ": { page: "1/3", items: ["不","步","部","布","佈","簿","怖","埔","捕"] },
+      "ㄊㄧㄠˋ": { page: "1/1", items: ["跳","眺","糶","脁"] },
+    };
+
+    // Timeline of realistic ZZhuyin typing: "Z注音，打字不跳字"
+    const FRAMES = [
+      { c: "", p: "", cand: null, ms: 450 },
+      { c: "Z", p: "", cand: null, ms: 320 },
+      { c: "Z", p: "ㄓ", cand: null, ms: 160 },
+      { c: "Z", p: "ㄓㄨ", cand: null, ms: 160 },
+      { c: "Z", p: "ㄓㄨˋ", cand: "ㄓㄨˋ", active: 0, ms: 380 },
+      { c: "Z", p: "ㄓㄨˋ", cand: "ㄓㄨˋ", active: 3, ms: 360 }, // highlight 4. 注
+      { c: "Z注", p: "", cand: null, ms: 220 },
+      { c: "Z注", p: "ㄧ", cand: null, ms: 150 },
+      { c: "Z注", p: "ㄧㄣ", cand: "ㄧㄣ", active: 0, ms: 380 },
+      { c: "Z注音", p: "", cand: null, ms: 200 },
+      { c: "Z注音，", p: "", cand: null, ms: 300 },
+      { c: "Z注音，", p: "ㄉ", cand: null, ms: 150 },
+      { c: "Z注音，", p: "ㄉㄚ", cand: null, ms: 150 },
+      { c: "Z注音，", p: "ㄉㄚˇ", cand: "ㄉㄚˇ", active: 0, ms: 360 },
+      { c: "Z注音，打", p: "", cand: null, ms: 180 },
+      { c: "Z注音，打", p: "ㄗ", cand: null, ms: 150 },
+      { c: "Z注音，打", p: "ㄗˋ", cand: "ㄗˋ", active: 0, ms: 360 },
+      { c: "Z注音，打字", p: "", cand: null, ms: 180 },
+      { c: "Z注音，打字", p: "ㄅ", cand: null, ms: 150 },
+      { c: "Z注音，打字", p: "ㄅㄨ", cand: null, ms: 150 },
+      { c: "Z注音，打字", p: "ㄅㄨˋ", cand: "ㄅㄨˋ", active: 0, ms: 360 },
+      { c: "Z注音，打字不", p: "", cand: null, ms: 180 },
+      { c: "Z注音，打字不", p: "ㄊ", cand: null, ms: 140 },
+      { c: "Z注音，打字不", p: "ㄊㄧ", cand: null, ms: 140 },
+      { c: "Z注音，打字不", p: "ㄊㄧㄠ", cand: null, ms: 140 },
+      { c: "Z注音，打字不", p: "ㄊㄧㄠˋ", cand: "ㄊㄧㄠˋ", active: 0, ms: 360 },
+      { c: "Z注音，打字不跳", p: "", cand: null, ms: 180 },
+      { c: "Z注音，打字不跳", p: "ㄗ", cand: null, ms: 150 },
+      { c: "Z注音，打字不跳", p: "ㄗˋ", cand: "ㄗˋ", active: 0, ms: 420 },
+      { c: "Z注音，打字不跳字", p: "", cand: null, ms: 2200 },
+    ];
+
+    let step = 0;
+    function tickHeroAnimation() {
+      const f = FRAMES[step];
+      heroCommitted.textContent = f.c;
+      heroPreedit.textContent = f.p;
+
+      if (f.cand && CAND_SETS[f.cand]) {
+        const set = CAND_SETS[f.cand];
+        const activeIdx = f.active || 0;
+        heroCandList.innerHTML = set.items
+          .map((ch, idx) => `<div class="cand-item ${idx === activeIdx ? "active" : ""}"><span class="cand-num">${idx + 1}.</span><span>${ch}</span></div>`)
+          .join("");
+        heroCandPage.textContent = set.page;
+        candPreview.classList.remove("is-hidden");
+      } else {
+        candPreview.classList.add("is-hidden");
+      }
+
+      step = (step + 1) % FRAMES.length;
+      setTimeout(tickHeroAnimation, f.ms);
+    }
+
+    tickHeroAnimation();
+  }
 })();
