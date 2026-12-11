@@ -117,13 +117,15 @@
   loadLatestRelease();
 
   // ---- 4. Hero ZZhuyin Typing Animation ----
+  const heroCardBody = document.querySelector(".hero-card-body");
+  const editorSim = document.querySelector(".editor-sim");
   const heroCommitted = document.getElementById("hero-committed");
   const heroPreedit = document.getElementById("hero-preedit");
   const heroCandList = document.getElementById("hero-cand-list");
   const heroCandPage = document.getElementById("hero-cand-page");
   const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  if (heroCommitted && heroPreedit && candPreview && heroCandList && heroCandPage && !reduceMotion) {
+  if (heroCardBody && editorSim && heroCommitted && heroPreedit && candPreview && heroCandList && heroCandPage && !reduceMotion) {
     const CAND_SETS = {
       "ㄓㄨˋ": { page: "1/6", items: ["住","著","助","注","祝","駐","註","柱","蛀"] },
       "ㄧㄣ":  { page: "1/8", items: ["因","音","陰","姻","殷","茵","慇","氤","瘖"] },
@@ -183,6 +185,15 @@
           .map((ch, idx) => `<div class="cand-item ${idx === activeIdx ? "active" : ""}"><span class="cand-num">${idx + 1}.</span><span>${ch}</span></div>`)
           .join("");
         heroCandPage.textContent = set.page;
+
+        const bodyRect = heroCardBody.getBoundingClientRect();
+        const edRect = editorSim.getBoundingClientRect();
+        const preRect = heroPreedit.getBoundingClientRect();
+        const maxLeft = Math.max(16, heroCardBody.clientWidth - candPreview.offsetWidth - 16);
+        const targetLeft = Math.min(maxLeft, Math.max(16, preRect.left - bodyRect.left));
+        candPreview.style.top = `${edRect.bottom - bodyRect.top + 6}px`;
+        candPreview.style.left = `${targetLeft}px`;
+
         candPreview.classList.remove("is-hidden");
       } else {
         candPreview.classList.add("is-hidden");
