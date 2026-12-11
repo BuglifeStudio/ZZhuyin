@@ -405,8 +405,8 @@ code {
 
 .cand-window {
   position: absolute;
-  top: 6.75rem;
-  right: 2.2rem;
+  top: 6.4rem;
+  left: 1.4rem;
   width: 175px;
   min-height: 298px;
   display: flex;
@@ -418,7 +418,7 @@ code {
   color: #202020;
   padding: 0.25rem;
   box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.22);
-  transition: background-color 0.2s, color 0.2s, border-color 0.2s, opacity 0.14s, transform 0.14s;
+  transition: background-color 0.2s, color 0.2s, border-color 0.2s, opacity 0.14s, transform 0.14s, left 0.12s ease-out;
 }
 
 .cand-window.is-hidden {
