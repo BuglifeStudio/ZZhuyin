@@ -289,6 +289,11 @@
         </details>
 
         <details class="faq-item">
+          <summary>Windows 安裝時為什麼會跳出 Microsoft Defender SmartScreen 警告？</summary>
+          <p>這是正常現象。由於 Z注音為免費開源專案，Windows 安裝檔（<code>.exe</code>）目前尚未搭配商業程式碼簽章憑證，因此 Windows 首次執行未知發行者的安裝程式時會顯示「Windows 已保護您的電腦」。所有安裝檔皆由 GitHub Actions 公開腳本從開源程式碼自動建置；只要確認檔案來自官方 <a href="https://github.com/BuglifeStudio/ZZhuyin/releases" target="_blank" rel="noopener" style="text-decoration:underline;color:var(--brand);">GitHub Releases</a>，點選視窗上的<strong>「其他資訊」</strong> → <strong>「仍要執行」</strong>即可正常安裝。</p>
+        </details>
+
+        <details class="faq-item">
           <summary>可以匯入原本 Windows 7 傳統注音的自訂字庫嗎？</summary>
           <p>可以。Z注音預設內建開源字庫 <code>zzhuyin.zdict</code>，同時相容 Windows 7 傳統注音字庫（<code>IMTCPH.IMD</code> / <code>LCPTR.TBL</code> / <code>LCPHRASE.TBL</code>）。macOS 可放置於 <code>~/Library/Application Support/ZZhuyin/</code>、Linux 可放置於 <code>~/.local/share/zzhuyin/</code> 目錄下優先載入。</p>
         </details>
