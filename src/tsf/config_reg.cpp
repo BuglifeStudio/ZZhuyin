@@ -267,6 +267,18 @@ PersistedConfig ConfigStore::Load(const wchar_t* sub_key) {
     if (ReadDword(hKey, L"CandidateDarkTextRgb", v)) {
         cfg.ui.dark_text_rgb = v & 0xFFFFFFu;
     }
+    if (ReadDword(hKey, L"AppearanceStyle", v) && v <= 3) {
+        cfg.ui.appearance_style = static_cast<zzhuyin::AppearanceStyle>(v);
+    }
+    if (ReadDword(hKey, L"CustomBgRgb", v)) {
+        cfg.ui.custom_bg_rgb = v & 0xFFFFFFu;
+    }
+    if (ReadDword(hKey, L"CustomTextRgb", v)) {
+        cfg.ui.custom_text_rgb = v & 0xFFFFFFu;
+    }
+    if (ReadDword(hKey, L"CustomSelBgRgb", v)) {
+        cfg.ui.custom_sel_bg_rgb = v & 0xFFFFFFu;
+    }
     if (ReadDword(hKey, L"ThemeMode", v) && v <= 2) {
         cfg.ui.theme_mode = static_cast<zzhuyin::ThemeMode>(v);
     } else if (ReadDword(hKey, L"DarkTheme", v)) {
@@ -310,6 +322,10 @@ bool ConfigStore::Save(const PersistedConfig& cfg, const wchar_t* sub_key) {
     ok &= WriteDword(hKey, L"CandidateLightTextRgb", cfg.ui.light_text_rgb & 0xFFFFFFu);
     ok &= WriteDword(hKey, L"CandidateDarkBgRgb", cfg.ui.dark_bg_rgb & 0xFFFFFFu);
     ok &= WriteDword(hKey, L"CandidateDarkTextRgb", cfg.ui.dark_text_rgb & 0xFFFFFFu);
+    ok &= WriteDword(hKey, L"AppearanceStyle", static_cast<DWORD>(cfg.ui.appearance_style));
+    ok &= WriteDword(hKey, L"CustomBgRgb", cfg.ui.custom_bg_rgb & 0xFFFFFFu);
+    ok &= WriteDword(hKey, L"CustomTextRgb", cfg.ui.custom_text_rgb & 0xFFFFFFu);
+    ok &= WriteDword(hKey, L"CustomSelBgRgb", cfg.ui.custom_sel_bg_rgb & 0xFFFFFFu);
     ok &= WriteDword(hKey, L"ThemeMode", static_cast<DWORD>(cfg.ui.theme_mode));
     ok &= WriteDword(hKey, L"DarkTheme", ResolveDarkTheme(cfg.ui) ? 1u : 0u);
 

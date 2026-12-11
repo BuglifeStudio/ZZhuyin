@@ -141,6 +141,37 @@ bool ParseAssociatePageKey(std::string_view raw, AssociatePageKey& out) {
     return false;
 }
 
+const char* AppearanceStyleToYamlName(AppearanceStyle style) {
+    switch (style) {
+        case AppearanceStyle::Windows:     return "windows";
+        case AppearanceStyle::YahooKeyKey: return "yahoo_keykey";
+        case AppearanceStyle::Custom:      return "custom";
+        case AppearanceStyle::ZZhuyin:
+        default:                           return "zzhuyin";
+    }
+}
+
+bool ParseAppearanceStyle(std::string_view raw, AppearanceStyle& out) {
+    const std::string v = ToLowerAscii(StripQuotes(raw));
+    if (v == "zzhuyin" || v == "0") {
+        out = AppearanceStyle::ZZhuyin;
+        return true;
+    }
+    if (v == "windows" || v == "1") {
+        out = AppearanceStyle::Windows;
+        return true;
+    }
+    if (v == "yahoo_keykey" || v == "yahoo" || v == "2") {
+        out = AppearanceStyle::YahooKeyKey;
+        return true;
+    }
+    if (v == "custom" || v == "3") {
+        out = AppearanceStyle::Custom;
+        return true;
+    }
+    return false;
+}
+
 const char* ThemeModeToYamlName(ThemeMode mode) {
     switch (mode) {
         case ThemeMode::Light:  return "light";
@@ -257,6 +288,10 @@ std::string ConfigSerializer::ToYaml(const PersistedConfig& cfg) {
         << "candidate_light_text_color: " << FormatHexRgb(cfg.ui.light_text_rgb) << "\n"
         << "candidate_dark_bg_color: " << FormatHexRgb(cfg.ui.dark_bg_rgb) << "\n"
         << "candidate_dark_text_color: " << FormatHexRgb(cfg.ui.dark_text_rgb) << "\n"
+        << "appearance_style: " << AppearanceStyleToYamlName(cfg.ui.appearance_style) << "\n"
+        << "custom_bg_color: " << FormatHexRgb(cfg.ui.custom_bg_rgb) << "\n"
+        << "custom_text_color: " << FormatHexRgb(cfg.ui.custom_text_rgb) << "\n"
+        << "custom_sel_bg_color: " << FormatHexRgb(cfg.ui.custom_sel_bg_rgb) << "\n"
         << "theme_mode: " << ThemeModeToYamlName(cfg.ui.theme_mode) << "\n"
         << "dark_theme: " << ((cfg.ui.theme_mode == ThemeMode::Dark || cfg.ui.dark_theme) ? "true" : "false") << "\n"
         << "prompt_associate_phrase: " << (cfg.engine.prompt_associate_phrase ? "true" : "false") << "\n"
@@ -366,6 +401,18 @@ bool ConfigSerializer::FromYaml(const std::string& yaml_text, PersistedConfig& o
         } else if (full_key == "candidate_dark_text_color") {
             uint32_t rgb = 0;
             if (ParseHexRgb(val, rgb)) { parsed.ui.dark_text_rgb = rgb; ++recognized_keys; }
+        } else if (full_key == "appearance_style") {
+            AppearanceStyle st = AppearanceStyle::ZZhuyin;
+            if (ParseAppearanceStyle(val, st)) { parsed.ui.appearance_style = st; ++recognized_keys; }
+        } else if (full_key == "custom_bg_color") {
+            uint32_t rgb = 0;
+            if (ParseHexRgb(val, rgb)) { parsed.ui.custom_bg_rgb = rgb; ++recognized_keys; }
+        } else if (full_key == "custom_text_color") {
+            uint32_t rgb = 0;
+            if (ParseHexRgb(val, rgb)) { parsed.ui.custom_text_rgb = rgb; ++recognized_keys; }
+        } else if (full_key == "custom_sel_bg_color") {
+            uint32_t rgb = 0;
+            if (ParseHexRgb(val, rgb)) { parsed.ui.custom_sel_bg_rgb = rgb; ++recognized_keys; }
         } else if (full_key == "theme_mode") {
             ThemeMode tm = ThemeMode::System;
             if (ParseThemeMode(val, tm)) {

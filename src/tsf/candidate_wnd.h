@@ -29,6 +29,11 @@ public:
         uint32_t light_text_rgb,
         uint32_t dark_bg_rgb,
         uint32_t dark_text_rgb);
+    void SetAppearance(
+        zzhuyin::AppearanceStyle style,
+        uint32_t custom_bg_rgb,
+        uint32_t custom_text_rgb,
+        uint32_t custom_sel_bg_rgb);
     void SetDarkTheme(bool dark);
 
     void Update(const CandidateView& view, const RECT& caret_rect, HWND owner_hwnd = nullptr);
@@ -62,6 +67,10 @@ private:
     uint32_t light_text_rgb_ = zzhuyin::UiConfig::kDefaultLightTextRgb;
     uint32_t dark_bg_rgb_    = zzhuyin::UiConfig::kDefaultDarkBgRgb;
     uint32_t dark_text_rgb_  = zzhuyin::UiConfig::kDefaultDarkTextRgb;
+    zzhuyin::AppearanceStyle appearance_style_ = zzhuyin::AppearanceStyle::ZZhuyin;
+    uint32_t custom_bg_rgb_     = zzhuyin::UiConfig::kDefaultCustomBgRgb;
+    uint32_t custom_text_rgb_   = zzhuyin::UiConfig::kDefaultCustomTextRgb;
+    uint32_t custom_sel_bg_rgb_ = zzhuyin::UiConfig::kDefaultCustomSelBgRgb;
     bool dark_theme_ = false;
     zzhuyin::CandidateOrientation orientation_ = zzhuyin::CandidateOrientation::Vertical;
 

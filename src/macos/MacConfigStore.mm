@@ -31,6 +31,10 @@ NSString* const kKeyCandLightBgRgb          = @"CandidateLightBgRgb";
 NSString* const kKeyCandLightTextRgb        = @"CandidateLightTextRgb";
 NSString* const kKeyCandDarkBgRgb           = @"CandidateDarkBgRgb";
 NSString* const kKeyCandDarkTextRgb         = @"CandidateDarkTextRgb";
+NSString* const kKeyAppearanceStyle         = @"AppearanceStyle";
+NSString* const kKeyCustomBgRgb             = @"CustomBgRgb";
+NSString* const kKeyCustomTextRgb           = @"CustomTextRgb";
+NSString* const kKeyCustomSelBgRgb          = @"CustomSelBgRgb";
 NSString* const kKeyThemeMode               = @"ThemeMode";
 NSString* const kKeyDarkTheme               = @"DarkTheme";
 
@@ -136,6 +140,21 @@ PersistedConfig MacConfigStore::Load(const char* suite_name) {
         if ([defaults objectForKey:kKeyCandDarkTextRgb] != nil) {
             cfg.ui.dark_text_rgb = static_cast<uint32_t>(ReadInt(defaults, kKeyCandDarkTextRgb, static_cast<int>(cfg.ui.dark_text_rgb))) & 0xFFFFFFu;
         }
+        if ([defaults objectForKey:kKeyAppearanceStyle] != nil) {
+            const int styleVal = ReadInt(defaults, kKeyAppearanceStyle, 0);
+            if (styleVal >= 0 && styleVal <= 3) {
+                cfg.ui.appearance_style = static_cast<AppearanceStyle>(styleVal);
+            }
+        }
+        if ([defaults objectForKey:kKeyCustomBgRgb] != nil) {
+            cfg.ui.custom_bg_rgb = static_cast<uint32_t>(ReadInt(defaults, kKeyCustomBgRgb, static_cast<int>(cfg.ui.custom_bg_rgb))) & 0xFFFFFFu;
+        }
+        if ([defaults objectForKey:kKeyCustomTextRgb] != nil) {
+            cfg.ui.custom_text_rgb = static_cast<uint32_t>(ReadInt(defaults, kKeyCustomTextRgb, static_cast<int>(cfg.ui.custom_text_rgb))) & 0xFFFFFFu;
+        }
+        if ([defaults objectForKey:kKeyCustomSelBgRgb] != nil) {
+            cfg.ui.custom_sel_bg_rgb = static_cast<uint32_t>(ReadInt(defaults, kKeyCustomSelBgRgb, static_cast<int>(cfg.ui.custom_sel_bg_rgb))) & 0xFFFFFFu;
+        }
 
         id themeObj = [defaults objectForKey:kKeyThemeMode];
         if ([themeObj isKindOfClass:[NSNumber class]]) {
@@ -187,6 +206,10 @@ bool MacConfigStore::Save(const PersistedConfig& cfg, const char* suite_name) {
         [defaults setInteger:static_cast<NSInteger>(cfg.ui.light_text_rgb & 0xFFFFFFu) forKey:kKeyCandLightTextRgb];
         [defaults setInteger:static_cast<NSInteger>(cfg.ui.dark_bg_rgb & 0xFFFFFFu) forKey:kKeyCandDarkBgRgb];
         [defaults setInteger:static_cast<NSInteger>(cfg.ui.dark_text_rgb & 0xFFFFFFu) forKey:kKeyCandDarkTextRgb];
+        [defaults setInteger:static_cast<NSInteger>(cfg.ui.appearance_style) forKey:kKeyAppearanceStyle];
+        [defaults setInteger:static_cast<NSInteger>(cfg.ui.custom_bg_rgb & 0xFFFFFFu) forKey:kKeyCustomBgRgb];
+        [defaults setInteger:static_cast<NSInteger>(cfg.ui.custom_text_rgb & 0xFFFFFFu) forKey:kKeyCustomTextRgb];
+        [defaults setInteger:static_cast<NSInteger>(cfg.ui.custom_sel_bg_rgb & 0xFFFFFFu) forKey:kKeyCustomSelBgRgb];
         [defaults setInteger:static_cast<NSInteger>(cfg.ui.theme_mode) forKey:kKeyThemeMode];
         [defaults setBool:((cfg.ui.theme_mode == ThemeMode::Dark || cfg.ui.dark_theme) ? YES : NO)
                    forKey:kKeyDarkTheme];

@@ -24,7 +24,7 @@
 #include <vector>
 
 #ifndef ZZHUYIN_VERSION_STRING
-#define ZZHUYIN_VERSION_STRING "0.3.9"
+#define ZZHUYIN_VERSION_STRING "1.0.0"
 #endif
 
 #ifndef ZZHUYIN_IBUS_SETUP_EXEC

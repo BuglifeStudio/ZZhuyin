@@ -298,6 +298,11 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* ptim, TfClientId tid, DWORD d
         config_.ui.light_text_rgb,
         config_.ui.dark_bg_rgb,
         config_.ui.dark_text_rgb);
+    candidate_wnd_.SetAppearance(
+        config_.ui.appearance_style,
+        config_.ui.custom_bg_rgb,
+        config_.ui.custom_text_rgb,
+        config_.ui.custom_sel_bg_rgb);
     candidate_wnd_.SetDarkTheme(config_.ui.dark_theme);
     candidate_wnd_.SetSelectCallback([this](size_t page_offset) {
         OnCandidateMouseSelect(page_offset);
@@ -1200,6 +1205,11 @@ void TextService::ApplyPersistedConfig(const PersistedConfig& cfg) {
         cfg.ui.light_text_rgb,
         cfg.ui.dark_bg_rgb,
         cfg.ui.dark_text_rgb);
+    candidate_wnd_.SetAppearance(
+        cfg.ui.appearance_style,
+        cfg.ui.custom_bg_rgb,
+        cfg.ui.custom_text_rgb,
+        cfg.ui.custom_sel_bg_rgb);
     candidate_wnd_.SetDarkTheme(cfg.ui.dark_theme);
     symbol_wnd_.SetDarkTheme(cfg.ui.dark_theme);
     if (script_changed && lang_bar_btn_) {

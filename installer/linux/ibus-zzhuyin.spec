@@ -1,5 +1,5 @@
 Name:           ibus-zzhuyin
-Version:        0.3.9
+Version:        1.0.0
 Release:        1%{?dist}
 Summary:        Traditional Windows 7 style Zhuyin (Bopomofo) input method for IBus
 
@@ -75,6 +75,9 @@ fi
 %{_datadir}/icons/hicolor/scalable/status/zzhuyin-en.svg
 
 %changelog
+* Fri Dec 11 2026 ZZhuyin Contributors <https://github.com/BuglifeStudio/ZZhuyin> - 1.0.0-1
+- Remove candidate background color settings and unify live preview by theme
+
 * Wed Dec 09 2026 ZZhuyin Contributors <https://github.com/BuglifeStudio/ZZhuyin> - 0.3.9-1
 - Add Apple code signing and notarization workflow for macOS releases
 - Switch project license to pure Apache-2.0 for Windows code signing eligibility
