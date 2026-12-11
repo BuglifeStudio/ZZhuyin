@@ -1,5 +1,6 @@
 # Z注音（ZZhuyin）
 
+**官方網站：** [https://buglifestudio.github.io/ZZhuyin/](https://buglifestudio.github.io/ZZhuyin/)  
 **語言：** 繁體中文 | [English](README.en.md)
 
 在 **Windows 10 / 11（x64 / ARM64 / x86，TSF）**、**macOS 12+ Universal（Apple Silicon `arm64` + Intel `x86_64`，InputMethodKit）** 與 **Linux（Wayland & X11，IBus + GTK4）** 上復刻 **Windows 7 傳統注音（「ㄅ半」）** 手感與規則的繁體中文輸入法。
@@ -19,18 +20,18 @@
 - **四種內建鍵盤配置**：支援 **標準大千**、**倚天（ETen）**、**IBM**、**精業（Gin-Yieh）**，並於設定畫面提供即時 5 排注音鍵盤預覽圖。
 - **經典 9 字分頁與相關字詞（聯想詞）**：
   - `1`～`9` 選字、`Space` / `PageDown` 循環翻頁、`PageUp` 不循環、`↑` / `↓` 首尾循環、`Esc` / `Backspace` 取消選字。
-  - 啟用相關字詞時採 `Shift + 1`～`9` 或滑鼠點選，預設不自動預選第一項；未選取時按下其他按鍵（如 `Backspace`、`Enter`、`Command` 等）會自動關閉聯想視窗並放行按鍵，裸按 `1`～`9` 則自動關閉聯想窗並開始新組字，不干擾大千鍵盤連續輸入。
+  - 啟用相關字詞時採 `Shift + 1`～`9` 或滑鼠點選，預設不自動預選第一項，並可於設定自訂**相關字詞換頁鍵**（預設 `Space`，可改為 `Enter` 或 `Tab`）；未選取時按下其他按鍵（如 `Backspace`、`Enter`、`Command` 等）會自動關閉聯想視窗並放行按鍵，裸按 `1`～`9` 則自動關閉聯想窗並開始新組字，不干擾大千鍵盤連續輸入。
 - **中／英文與繁／簡體切換**：
   - **Windows**：支援 `Ctrl + Space`、`Left Shift` 短按（`< 401 ms`）或點擊系統匣 `ㄅ`／`英` 圖示切換中／英文（與 Windows `GUID_COMPARTMENT_KEYBOARD_OPENCLOSE` 雙向同步）。
-  - **macOS**：遵循 macOS 原生輸入法體驗，英文輸入直接透過系統快速鍵切換至內建 **ABC**（`Control + Space` 與所有 `Command` 快捷鍵完整交還系統）；點選選單列圖示即可快速切換 **「輸出簡體中文」**，並動態切換彩色 `ㄅ`（繁體）／`简`（簡體）圖示。
+  - **macOS**：遵循 macOS 原生輸入法體驗，英文輸入直接透過系統快速鍵切換至內建 **ABC**（`Control + Space` 與所有 `Command` 快捷鍵完整交還系統）；選單列採用靜態 `Z` 字圖示，點選即可快速切換 **「輸出簡體中文」**。
   - **Linux（IBus）**：支援 `Ctrl + Space`、`Left Shift` 短按（`< 401 ms`）或透過桌面面板 `ㄅ`／`简`／`英` 屬性選單切換中／英文、全半形與繁／簡體輸出（`Super` 快捷鍵與密碼欄位自動放行）。
 - **全形標點符號小鍵盤與快捷鍵**：
   - 支援 47 鍵全形標點符號螢幕小鍵盤（Windows / Linux：`Ctrl + Alt + ,`；macOS：`Control + Option + ,`，支援滑鼠點選或實體鍵盤對應按鍵，選完自動關閉），以及 13 組標點快捷鍵。
 - **原生設定視窗、深淺主題與跨平台設定檔**：
   - **Windows**：對右下角系統匣 `ㄅ` 圖示按右鍵 → **「設定值」**（或於 Windows 設定 → 語言選項 → Z注音 → 鍵盤選項）開啟設定視窗，設定儲存於 `HKCU\Software\ZZhuyin`。
-  - **macOS**：點選選單列 `ㄅ`／`简` 圖示 → **「Z注音 設定...」** 開啟原生四頁籤設定視窗（一般／進階／鍵盤／設定檔），設定儲存於 `NSUserDefaults`（`com.buglife.inputmethod.ZZhuyin`）。
-  - **Linux（IBus）**：點選面板屬性選單 **「Z注音 設定...」** 或執行 `ibus-setup-zzhuyin` 開啟 GTK4 四頁籤設定視窗，設定儲存於 `~/.config/zzhuyin/config.yaml` 並即時熱重載至引擎。
-  - 支援 **跟隨系統（System）／淺色（Light）／深色（Dark）** 主題即時切換（macOS 預設跟隨系統深淺模式；Linux 候選視窗外觀隨桌面 IBus 面板主題）、**繁體字／简体字** 輸出、**BIG5 / Unicode（Ext-A / Ext-B / HKSCS / CNS11643）** 字元集設定，並內建 **YAML 設定檔匯出／匯入**（Windows、macOS 與 Linux 設定檔完全互通）。
+  - **macOS**：點選選單列圖示 → **「Z注音 設定...」** 開啟原生設定視窗（含一般／候選字／進階／鍵盤／設定檔／關於分頁），設定儲存於 `NSUserDefaults`（`com.buglife.inputmethod.ZZhuyin`）。
+  - **Linux（IBus）**：點選面板屬性選單 **「Z注音 設定...」** 或執行 `ibus-setup-zzhuyin` 開啟 GTK4 設定視窗，設定儲存於 `~/.config/zzhuyin/config.yaml` 並即時熱重載至引擎。
+  - 支援 **跟隨系統（System）／淺色（Light）／深色（Dark）** 主題即時切換（macOS 預設跟隨系統深淺模式；Linux 候選視窗外觀隨桌面 IBus 面板主題）、自訂候選字字型與淺／深色背景／文字顏色、**繁體字／简体字** 輸出、**BIG5 / Unicode（Ext-A / Ext-B / HKSCS / CNS11643）** 字元集設定，並內建 **YAML 設定檔匯出／匯入**（Windows、macOS 與 Linux 設定檔完全互通）。
   - **自訂字庫相容**：預設內建開源 `zzhuyin.zdict`，亦相容 Windows 7 傳統注音字庫（`IMTCPH.IMD` / `LCPTR.TBL` / `LCPHRASE.TBL`）；macOS 使用者可置於 `~/Library/Application Support/ZZhuyin/`、Linux 使用者可置於 `~/.local/share/zzhuyin/` 目錄下優先載入。
 
 ---
@@ -123,7 +124,10 @@ python tools/build_zdict.py --fetch-chewing -o build-release/zzhuyin.zdict
 ZZhuyin/
 ├── CMakeLists.txt              # CMake 建置設定（Core、Shared、Tests、Windows TSF / macOS App / Linux IBus）
 ├── .github/workflows/
+│   ├── pages.yml               # GitHub Actions 自動部署介紹官網至 GitHub Pages
 │   └── release.yml             # GitHub Actions 自動編譯 Windows、macOS Universal 與 Linux (.deb / .rpm) 並發佈 Release
+├── docs/
+│   └── site/                   # Z注音官方介紹網站靜態檔案（HTML / CSS / JS）
 ├── installer/
 │   ├── zzhuyin.iss             # Windows Inno Setup 安裝腳本（x64 / arm64 / x86）
 │   ├── macos/
@@ -157,9 +161,9 @@ ZZhuyin/
 │       ├── MacKeyMap.*         # Carbon kVK_* 至核心按鍵映射
 │       ├── MacCandidatePanel.* # 非搶焦浮動候選視窗（Retina 多螢幕定位、深淺／跟隨系統主題）
 │       ├── MacSymbolPanel.*    # Control+Option+, 全形標點符號螢幕小鍵盤
-│       ├── MacSettingsWindow.* # 原生四頁籤設定視窗（一般／進階／鍵盤／設定檔）
+│       ├── MacSettingsWindow.* # 原生設定視窗（一般／候選字／進階／鍵盤／設定檔／關於）
 │       ├── MacConfigStore.*    # NSUserDefaults 持久化與系統主題解析
-│       ├── MacModeIcon.*       # AppKit 向量狀態圖示繪製
+│       ├── MacUpdateChecker.*  # GitHub Releases 更新檢查
 │       └── Info.plist.in       # InputMethodKit / TIS 宣告設定
 │   └── linux/                  # Linux IBus 引擎與 GTK4 UI
 │       ├── main.cpp            # ibus-engine-zzhuyin 進入點（--ibus）
@@ -174,12 +178,13 @@ ZZhuyin/
 │       ├── LinuxIpc.*          # 本地 Unix Socket IPC 協定與用戶端
 │       ├── LinuxUiModels.*     # 5 排鍵盤預覽與 47 鍵符號佈局模型
 │       ├── zzhuyin.xml.in      # IBus component 描述檔範本
-│       ├── setup/main.cpp      # ibus-setup-zzhuyin（GTK4 四頁籤設定程式 + Cairo 預覽）
+│       ├── setup/main.cpp      # ibus-setup-zzhuyin（GTK4 設定程式 + Cairo 預覽）
 │       └── symbol_ui/main.cpp  # ibus-zzhuyin-symbol-ui（GTK4 47 鍵視覺符號小鍵盤）
 ├── tests/                      # 核心、YAML、按鍵映射、macOS Bridge、Linux 橋接與 TSF COM 測試
 ├── tools/
 │   ├── build_zdict.py          # .zdict 字表編譯打包工具（支援 libchewing-data 與 TSV）
-│   ├── make_macos_icons.py     # macOS .icns 與 HiDPI 彩色選單列圖示（ㄅ / 简）產生腳本
+│   ├── make_windows_ico.py     # Windows 品牌 Z 圖示與工作列模式 .ico 產生腳本
+│   ├── make_macos_icons.py     # macOS 靜態 zzhuyin.icns 與 HiDPI zzhuyin_menu.tiff 產生腳本
 │   └── make_linux_icons.py     # Linux Freedesktop hicolor SVG/PNG 圖示產生腳本
 └── scripts/
     ├── install.ps1             # Windows 本機開發用安裝腳本
