@@ -243,11 +243,16 @@ void CandidateWindow::Hide() {
     }
 }
 
-std::wstring CandidateWindow::FormatItemText(size_t index) const {
+std::wstring CandidateWindow::FormatPrefixText(size_t index) const {
     if (index >= view_.page_items.size()) return {};
     return view_.is_associate
-        ? (L"S+" + std::to_wstring(index + 1) + L". " + ToWide(view_.page_items[index]))
-        : (std::to_wstring(index + 1) + L". " + ToWide(view_.page_items[index]));
+        ? (L"S+" + std::to_wstring(index + 1) + L".")
+        : (std::to_wstring(index + 1) + L".");
+}
+
+std::wstring CandidateWindow::FormatWordText(size_t index) const {
+    if (index >= view_.page_items.size()) return {};
+    return ToWide(view_.page_items[index]);
 }
 
 std::wstring CandidateWindow::FormatFooterText() const {
@@ -261,6 +266,8 @@ std::wstring CandidateWindow::FormatFooterText() const {
 SIZE CandidateWindow::ComputeLayout() {
     item_rects_.clear();
     footer_rect_ = RECT{};
+    prefix_column_width_ = 0;
+    prefix_gap_ = Scale(4);
 
     const int pad_x = Scale(kPadXBase);
     const int pad_y = Scale(kPadYBase);
@@ -278,12 +285,36 @@ SIZE CandidateWindow::ComputeLayout() {
             if (GetTextMetricsW(hdc, &tm)) {
                 line_h = tm.tmHeight + Scale(8);
             }
+            SIZE space_sz{};
+            if (GetTextExtentPoint32W(hdc, L" ", 1, &space_sz)) {
+                prefix_gap_ = static_cast<int>(space_sz.cx);
+            }
+            std::vector<int> prefix_widths(view_.page_items.size(), 0);
+            std::vector<int> word_widths(view_.page_items.size(), 0);
+            int max_prefix_w = 0;
             for (size_t i = 0; i < view_.page_items.size(); ++i) {
-                const std::wstring text = FormatItemText(i);
-                SIZE sz{};
-                if (GetTextExtentPoint32W(hdc, text.c_str(), static_cast<int>(text.size()), &sz)) {
-                    item_widths[i] = static_cast<int>(sz.cx) + Scale(14);
+                const std::wstring prefix = FormatPrefixText(i);
+                const std::wstring word   = FormatWordText(i);
+                SIZE psz{};
+                if (!prefix.empty() &&
+                    GetTextExtentPoint32W(hdc, prefix.c_str(), static_cast<int>(prefix.size()), &psz)) {
+                    prefix_widths[i] = static_cast<int>(psz.cx);
+                    max_prefix_w = std::max(max_prefix_w, prefix_widths[i]);
                 }
+                SIZE wsz{};
+                if (!word.empty() &&
+                    GetTextExtentPoint32W(hdc, word.c_str(), static_cast<int>(word.size()), &wsz)) {
+                    word_widths[i] = static_cast<int>(wsz.cx);
+                }
+            }
+            prefix_column_width_ = (orientation_ == zzhuyin::CandidateOrientation::Vertical)
+                ? max_prefix_w
+                : 0;
+            for (size_t i = 0; i < view_.page_items.size(); ++i) {
+                const int pw = (orientation_ == zzhuyin::CandidateOrientation::Vertical)
+                    ? max_prefix_w
+                    : prefix_widths[i];
+                item_widths[i] = pw + prefix_gap_ + word_widths[i] + Scale(14);
             }
             const std::wstring footer = FormatFooterText();
             SIZE fsz{};
@@ -436,11 +467,33 @@ void CandidateWindow::Paint(HDC hdc) {
             SetTextColor(mem_dc, text_col);
         }
 
-        const std::wstring line = FormatItemText(i);
-        RECT text_rc = item_rc;
-        text_rc.left += Scale(6);
-        DrawTextW(mem_dc, line.c_str(), static_cast<int>(line.size()), &text_rc,
-                  DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_NOPREFIX);
+        const std::wstring prefix = FormatPrefixText(i);
+        const std::wstring word   = FormatWordText(i);
+        const int x0 = item_rc.left + Scale(6);
+
+        if (orientation_ == zzhuyin::CandidateOrientation::Vertical) {
+            RECT prefix_rc = { x0, item_rc.top, x0 + prefix_column_width_, item_rc.bottom };
+            DrawTextW(mem_dc, prefix.c_str(), static_cast<int>(prefix.size()), &prefix_rc,
+                      DT_SINGLELINE | DT_VCENTER | DT_RIGHT | DT_NOPREFIX);
+
+            RECT word_rc = { x0 + prefix_column_width_ + prefix_gap_, item_rc.top, item_rc.right, item_rc.bottom };
+            DrawTextW(mem_dc, word.c_str(), static_cast<int>(word.size()), &word_rc,
+                      DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_NOPREFIX);
+        } else {
+            SIZE psz{};
+            int pw = 0;
+            if (!prefix.empty() &&
+                GetTextExtentPoint32W(mem_dc, prefix.c_str(), static_cast<int>(prefix.size()), &psz)) {
+                pw = static_cast<int>(psz.cx);
+            }
+            RECT prefix_rc = { x0, item_rc.top, x0 + pw, item_rc.bottom };
+            DrawTextW(mem_dc, prefix.c_str(), static_cast<int>(prefix.size()), &prefix_rc,
+                      DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_NOPREFIX);
+
+            RECT word_rc = { x0 + pw + prefix_gap_, item_rc.top, item_rc.right, item_rc.bottom };
+            DrawTextW(mem_dc, word.c_str(), static_cast<int>(word.size()), &word_rc,
+                      DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_NOPREFIX);
+        }
     }
 
     const std::wstring footer = FormatFooterText();

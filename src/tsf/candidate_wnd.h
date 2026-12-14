@@ -53,7 +53,8 @@ private:
     SIZE ComputeLayout();
     void PositionNearCaret(const RECT& caret_rect, SIZE win_size);
     int Scale(int px) const;
-    std::wstring FormatItemText(size_t index) const;
+    std::wstring FormatPrefixText(size_t index) const;
+    std::wstring FormatWordText(size_t index) const;
     std::wstring FormatFooterText() const;
 
     HINSTANCE hInst_ = nullptr;
@@ -77,6 +78,8 @@ private:
     CandidateView view_{};
     std::vector<RECT> item_rects_;
     RECT footer_rect_{};
+    int prefix_column_width_ = 0;
+    int prefix_gap_ = 0;
     int hover_index_ = -1;
     bool tracking_mouse_ = false;
 

@@ -99,6 +99,8 @@ NSScreen* ScreenForRect(NSRect rect) {
 @implementation ZZhuyinCandidateContentView {
     std::vector<NSRect> _itemRects;
     NSRect _footerRect;
+    CGFloat _prefixColumnWidth;
+    CGFloat _prefixGap;
     NSInteger _hoverIndex;
     NSTrackingArea* _trackingArea;
 }
@@ -161,7 +163,7 @@ NSScreen* ScreenForRect(NSRect rect) {
             return f;
         }
     }
-    return [NSFont systemFontOfSize:pt weight:NSFontWeightRegular];
+    return [NSFont monospacedDigitSystemFontOfSize:pt weight:NSFontWeightRegular];
 }
 
 - (NSFont*)itemFont {
@@ -173,15 +175,21 @@ NSScreen* ScreenForRect(NSRect rect) {
     return [self resolveFontWithSize:pt];
 }
 
-- (NSString*)formatItemAtIndex:(NSUInteger)index {
+- (NSString*)formatPrefixAtIndex:(NSUInteger)index {
     if (!_candidateView || index >= _candidateView.pageItems.count) {
         return @"";
     }
-    NSString* word = _candidateView.pageItems[index];
     if (_candidateView.isAssociate) {
-        return [NSString stringWithFormat:@"S+%lu. %@", (unsigned long)(index + 1), word];
+        return [NSString stringWithFormat:@"S+%lu.", (unsigned long)(index + 1)];
     }
-    return [NSString stringWithFormat:@"%lu. %@", (unsigned long)(index + 1), word];
+    return [NSString stringWithFormat:@"%lu.", (unsigned long)(index + 1)];
+}
+
+- (NSString*)formatWordAtIndex:(NSUInteger)index {
+    if (!_candidateView || index >= _candidateView.pageItems.count) {
+        return @"";
+    }
+    return _candidateView.pageItems[index];
 }
 
 - (NSString*)formatFooter {
@@ -201,6 +209,8 @@ NSScreen* ScreenForRect(NSRect rect) {
 - (NSSize)computeLayout {
     _itemRects.clear();
     _footerRect = NSZeroRect;
+    _prefixColumnWidth = 0.0;
+    _prefixGap = 0.0;
     _hoverIndex = -1;
 
     if (!_candidateView || !_candidateView.active || _candidateView.pageItems.count == 0) {
@@ -213,12 +223,29 @@ NSScreen* ScreenForRect(NSRect rect) {
     NSDictionary* footerAttrs = @{ NSFontAttributeName: fFont };
 
     const CGFloat lineH = std::ceil(font.ascender - font.descender + font.leading) + 8.0;
+    const CGFloat spaceW = std::ceil([@" " sizeWithAttributes:itemAttrs].width);
     const NSUInteger count = _candidateView.pageItems.count;
+    std::vector<CGFloat> prefixWidths(count, 0.0);
+    std::vector<CGFloat> wordWidths(count, 0.0);
+    CGFloat maxPrefixW = 0.0;
+    for (NSUInteger i = 0; i < count; ++i) {
+        NSString* prefix = [self formatPrefixAtIndex:i];
+        NSString* word = [self formatWordAtIndex:i];
+        prefixWidths[i] = [prefix sizeWithAttributes:itemAttrs].width;
+        wordWidths[i] = [word sizeWithAttributes:itemAttrs].width;
+        maxPrefixW = std::max(maxPrefixW, prefixWidths[i]);
+    }
+    maxPrefixW = std::ceil(maxPrefixW);
+
+    _prefixGap = spaceW;
+    _prefixColumnWidth = (_orientation == zzhuyin::CandidateOrientation::Vertical) ? maxPrefixW : 0.0;
+
     std::vector<CGFloat> itemWidths(count, 48.0);
     for (NSUInteger i = 0; i < count; ++i) {
-        NSString* text = [self formatItemAtIndex:i];
-        NSSize sz = [text sizeWithAttributes:itemAttrs];
-        itemWidths[i] = std::ceil(sz.width) + 14.0;
+        const CGFloat pW = (_orientation == zzhuyin::CandidateOrientation::Vertical)
+            ? maxPrefixW
+            : std::ceil(prefixWidths[i]);
+        itemWidths[i] = std::ceil(pW + _prefixGap + wordWidths[i]) + 14.0;
     }
 
     NSString* footerText = [self formatFooter];
@@ -314,14 +341,28 @@ NSScreen* ScreenForRect(NSRect rect) {
             fg = hovTextCol;
         }
 
-        NSString* text = [self formatItemAtIndex:i];
+        NSString* prefix = [self formatPrefixAtIndex:i];
+        NSString* word = [self formatWordAtIndex:i];
         NSDictionary* attrs = @{
             NSFontAttributeName: font,
             NSForegroundColorAttributeName: fg,
         };
-        NSSize sz = [text sizeWithAttributes:attrs];
-        const CGFloat ty = itemRc.origin.y + std::floor((itemRc.size.height - sz.height) * 0.5);
-        [text drawAtPoint:NSMakePoint(itemRc.origin.x + 6.0, ty) withAttributes:attrs];
+        const NSSize prefixSz = [prefix sizeWithAttributes:attrs];
+        const NSSize wordSz = [word sizeWithAttributes:attrs];
+        const CGFloat x0 = itemRc.origin.x + 6.0;
+        const CGFloat tyPrefix = itemRc.origin.y + std::floor((itemRc.size.height - prefixSz.height) * 0.5);
+        const CGFloat tyWord = itemRc.origin.y + std::floor((itemRc.size.height - wordSz.height) * 0.5);
+
+        if (_orientation == zzhuyin::CandidateOrientation::Vertical) {
+            const CGFloat prefixX = x0 + (_prefixColumnWidth - prefixSz.width);
+            const CGFloat wordX = x0 + _prefixColumnWidth + _prefixGap;
+            [prefix drawAtPoint:NSMakePoint(prefixX, tyPrefix) withAttributes:attrs];
+            [word drawAtPoint:NSMakePoint(wordX, tyWord) withAttributes:attrs];
+        } else {
+            const CGFloat wordX = x0 + prefixSz.width + _prefixGap;
+            [prefix drawAtPoint:NSMakePoint(x0, tyPrefix) withAttributes:attrs];
+            [word drawAtPoint:NSMakePoint(wordX, tyWord) withAttributes:attrs];
+        }
     }
 
     NSString* footerText = [self formatFooter];

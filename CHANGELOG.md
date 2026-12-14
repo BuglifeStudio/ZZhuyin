@@ -4,6 +4,16 @@
 
 ---
 
+## [1.0.1] - 2026-12-14
+
+### 問題修正
+- **修正候選字視窗編號與候選字未對齊的問題（macOS / Windows）**：
+  - **macOS**：於 [src/macos/MacCandidatePanel.mm](src/macos/MacCandidatePanel.mm) 將預設系統字體改為等寬數字（`monospacedDigitSystemFontOfSize:weight:`），並將編號前綴（如 `1.`、`S+1.`）與候選字拆為獨立欄位繪製；垂直候選模式下依該頁最大前綴寬度統一對齊候選字起始位置，避免因數字寬度不同造成候選字左右偏移。
+  - **Windows (TSF)**：於 [src/tsf/candidate_wnd.h](src/tsf/candidate_wnd.h) 與 [src/tsf/candidate_wnd.cpp](src/tsf/candidate_wnd.cpp) 同步將前綴與候選字分欄計算與繪製，確保使用者切換自訂非等寬數字字體時仍能維持垂直對齊。
+  - **Linux (IBus)**：[src/linux/ZZhuyinIBusEngine.cpp](src/linux/ZZhuyinIBusEngine.cpp) 已透過 `IBusLookupTable` 分別傳入標籤與候選字，無此問題。
+
+---
+
 ## [1.0.0] - 2026-12-11
 
 ### 新增與改進

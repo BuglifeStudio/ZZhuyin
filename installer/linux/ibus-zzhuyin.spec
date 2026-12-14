@@ -1,5 +1,5 @@
 Name:           ibus-zzhuyin
-Version:        1.0.0
+Version:        1.0.1
 Release:        1%{?dist}
 Summary:        Traditional Windows 7 style Zhuyin (Bopomofo) input method for IBus
 
@@ -75,6 +75,9 @@ fi
 %{_datadir}/icons/hicolor/scalable/status/zzhuyin-en.svg
 
 %changelog
+* Mon Dec 14 2026 ZZhuyin Contributors <https://github.com/BuglifeStudio/ZZhuyin> - 1.0.1-1
+- Align candidate prefixes and words into separate columns on macOS and Windows
+
 * Fri Dec 11 2026 ZZhuyin Contributors <https://github.com/BuglifeStudio/ZZhuyin> - 1.0.0-1
 - Remove candidate background color settings and unify live preview by theme
 
